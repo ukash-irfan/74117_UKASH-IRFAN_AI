@@ -7,7 +7,7 @@
     margin: 0;
     padding: 0;
     width: 100%;
-    height: 1150px;
+    height: 1200px;
     border: 0;
     background: #06080f;
   }
@@ -40,21 +40,28 @@ const Streamlit = {
   }
 };
 
-let pendingReq = null;
+const deliveredReqIds = new Set();
+let htmlInitialized = false;
 
 window.addEventListener("message", (event) => {
   const data = event.data;
   if (data && data.type === "streamlit:render" && data.args) {
     const args = data.args;
     const frame = document.getElementById("appFrame");
-    if (args.html && frame.getAttribute("data-loaded") !== "1") {
-      frame.setAttribute("data-loaded", "1");
+    if (args.html && !htmlInitialized) {
+      htmlInitialized = true;
       frame.srcdoc = args.html;
     }
-    if (args.apiResponse && pendingReq) {
-      const { resolve } = pendingReq;
-      pendingReq = null;
-      resolve(args.apiResponse);
+    const resp = args.apiResponse;
+    if (resp && resp.reqId && !deliveredReqIds.has(resp.reqId)) {
+      deliveredReqIds.add(resp.reqId);
+      if (frame && frame.contentWindow) {
+        frame.contentWindow.postMessage({
+          carBridgeResult: true,
+          reqId: resp.reqId,
+          data: resp.data
+        }, "*");
+      }
     }
   }
 });
@@ -62,27 +69,16 @@ window.addEventListener("message", (event) => {
 window.addEventListener("message", (event) => {
   const d = event.data;
   if (d && d.carBridgeApi) {
-    pendingReq = new Promise((resolve) => {
-      window.__lastResolve = resolve;
-    });
     Streamlit.setComponentValue({
       reqId: d.reqId,
       path: d.path,
       payload: d.payload || {}
     });
-    pendingReq.then((resp) => {
-      const frame = document.getElementById("appFrame");
-      frame.contentWindow.postMessage({
-        carBridgeResult: true,
-        reqId: d.reqId,
-        data: resp
-      }, "*");
-    });
   }
 });
 
 Streamlit.setComponentReady();
-Streamlit.setFrameHeight(1150);
+Streamlit.setFrameHeight(1200);
 </script>
 </body>
 </html>

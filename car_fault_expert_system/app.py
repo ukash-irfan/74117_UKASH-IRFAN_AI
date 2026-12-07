@@ -20,10 +20,10 @@ BRIDGE_DIR = os.path.join(BASE_DIR, "st_bridge")
 
 if "rules" not in st.session_state:
     st.session_state.rules = [dict(r, **{"if": list(r["if"])}) for r in INITIAL_RULES]
-if "last_req_id" not in st.session_state:
-    st.session_state.last_req_id = None
-if "last_api_resp" not in st.session_state:
-    st.session_state.last_api_resp = None
+if "handled_req_ids" not in st.session_state:
+    st.session_state.handled_req_ids = []
+if "latest_api_envelope" not in st.session_state:
+    st.session_state.latest_api_envelope = None
 
 PHRASE_TO_SYMPTOMS = [
     (["not start", "won't start", "wont start", "start ni", "start nahi", "start nhi", "band", "dead car"], ["engine_not_cranking", "cranks_but_no_start"]),
@@ -267,8 +267,12 @@ boot_script = f"""
 rendered_html = raw_html.replace("</head>", boot_script + "\n</head>")
 car_component = components.declare_component("car_mechanics_ui", path=BRIDGE_DIR)
 
-incoming = car_component(html=rendered_html, apiResponse=st.session_state.last_api_resp)
-if isinstance(incoming, dict) and incoming.get("reqId") and incoming.get("reqId") != st.session_state.last_req_id:
-    st.session_state.last_req_id = incoming["reqId"]
-    st.session_state.last_api_resp = handle_api(incoming.get("path", ""), incoming.get("payload") or {})
-    st.rerun()
+incoming = car_component(html=rendered_html, apiResponse=st.session_state.latest_api_envelope)
+if isinstance(incoming, dict) and incoming.get("reqId"):
+    rid = incoming["reqId"]
+    if rid not in st.session_state.handled_req_ids:
+        st.session_state.handled_req_ids.append(rid)
+        st.session_state.handled_req_ids = st.session_state.handled_req_ids[-50:]
+        result_data = handle_api(incoming.get("path", ""), incoming.get("payload") or {})
+        st.session_state.latest_api_envelope = {"reqId": rid, "data": result_data}
+        st.rerun()
