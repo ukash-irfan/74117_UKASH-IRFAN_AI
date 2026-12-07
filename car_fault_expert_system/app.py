@@ -11,7 +11,6 @@ from evaluate_system import (
 )
 from inference_engine import backward_chaining, forward_chaining
 from knowledge_base import GOAL_OPTIONS, INITIAL_RULES, SAMPLE_SCENARIOS, SYMPTOM_LABELS
-from server import build_ukash_ai_reply, find_partial_matches
 
 st.set_page_config(page_title="CAR MECHANICS", layout="wide")
 
@@ -25,6 +24,122 @@ if "last_req_id" not in st.session_state:
     st.session_state.last_req_id = None
 if "last_api_resp" not in st.session_state:
     st.session_state.last_api_resp = None
+
+PHRASE_TO_SYMPTOMS = [
+    (["not start", "won't start", "wont start", "start ni", "start nahi", "start nhi", "band", "dead car"], ["engine_not_cranking", "cranks_but_no_start"]),
+    (["no crank", "not cranking", "crank ni", "crank nahi", "turn over"], ["engine_not_cranking"]),
+    (["cranks", "cranking", "no start"], ["cranks_but_no_start"]),
+    (["dim", "lights dim", "flicker"], ["dashboard_lights_dim", "dim_headlights_while_driving"]),
+    (["click", "clicking"], ["clicking_sound_on_start"]),
+    (["battery", "charge", "charging", "alternator"], ["battery_dead_or_weak", "battery_warning_light_on", "dim_headlights_while_driving"]),
+    (["fuel", "petrol", "gas", "pump", "empty"], ["fuel_gauge_empty", "no_fuel_pump_hum"]),
+    (["overheat", "overheating", "heat", "hot engine", "temperature", "temp"], ["engine_overheating", "coolant_leak_visible", "radiator_fan_not_spinning"]),
+    (["white smoke"], ["white_smoke_exhaust", "engine_overheating"]),
+    (["blue smoke", "grey smoke", "gray smoke", "oil smell", "burning oil"], ["blue_grey_smoke_exhaust", "burning_oil_smell_cabin"]),
+    (["black smoke", "rich"], ["black_smoke_exhaust"]),
+    (["coolant", "leak", "sweet smell"], ["coolant_leak_visible", "sweet_smell_cabin"]),
+    (["fan", "radiator"], ["radiator_fan_not_spinning"]),
+    (["squeal", "squealing", "belt", "pulley", "rpm"], ["squealing_noise_engine_bay", "noise_increases_with_rpm"]),
+    (["rubber smell", "burning rubber"], ["burning_rubber_smell"]),
+    (["grind", "grinding", "brake", "brakes", "braking", "squeak", "squeaking"], ["grinding_noise_braking", "squeaking_noise_braking", "vibration_braking"]),
+    (["bump", "bumps", "clunk", "clunking", "suspension", "pothole"], ["clunking_noise_over_bumps"]),
+    (["steer", "steering", "pull", "pulls", "alignment", "high speed", "vibrate", "vibration"], ["vibration_steering_at_high_speed", "car_pulls_to_one_side", "vibration_braking"]),
+    (["idle", "rough idle", "stall", "stalling", "shaking"], ["rough_idle", "engine_stalling_at_stop"]),
+    (["acceleration", "poor acceleration", "sluggish", "throttle"], ["poor_acceleration"]),
+]
+
+
+def infer_candidate_symptoms(message, selected_symptoms):
+    inferred = set(s for s in (selected_symptoms or []) if s)
+    msg_l = (message or "").lower()
+    for keywords, sym_list in PHRASE_TO_SYMPTOMS:
+        if any(kw in msg_l for kw in keywords):
+            inferred.update(sym_list)
+    tokens = [t for t in msg_l.replace("-", " ").split() if len(t) >= 3]
+    for sym_key, label in SYMPTOM_LABELS.items():
+        hay = f"{sym_key.replace('_', ' ')} {label.lower()}"
+        if any(tok in hay for tok in tokens):
+            inferred.add(sym_key)
+    return sorted(inferred)
+
+
+def build_ukash_reply(message, symptoms, rules_snapshot):
+    msg_l = " ".join((message or "").strip().lower().split())
+    if msg_l in {"hi", "hello", "hey", "yo", "hola", "greetings"}:
+        return "HI!\nI Am UKASH AI. How Can I Help You?"
+    if any(k in msg_l for k in ["thank", "thx", "ty"]):
+        return "You're very welcome! Tell me any car symptom or scenario to test."
+    if any(k in msg_l for k in ["bye", "goodbye", "see you"]):
+        return "Goodbye! Drive safely and come back anytime."
+
+    candidate_syms = infer_candidate_symptoms(message, symptoms)
+    _, _, exact_diagnoses = forward_chaining(rules_snapshot, candidate_syms)
+    possible = []
+    seen = set()
+
+    for diag in exact_diagnoses:
+        fname = diag.get("fault") or diag.get("then_fact")
+        if fname and fname not in seen:
+            seen.add(fname)
+            possible.append({
+                "fault": fname,
+                "score": 100,
+                "solution": diag.get("solution", ""),
+                "matched_count": len(diag.get("if", [])),
+            })
+
+    cand_set = set(candidate_syms)
+    for r in rules_snapshot or []:
+        conds = r.get("if", [])
+        fname = r.get("fault")
+        if not conds or not fname or fname in seen:
+            continue
+        matched = [c for c in conds if c in cand_set]
+        if matched:
+            seen.add(fname)
+            possible.append({
+                "fault": fname,
+                "score": round((len(matched) / len(conds)) * 100),
+                "solution": r.get("solution", ""),
+                "matched_count": len(matched),
+            })
+
+    possible.sort(key=lambda x: (-x["score"], -x["matched_count"], x["fault"]))
+    possible = possible[:4]
+
+    if not possible:
+        return (
+            "I could not map that description directly to a specific rule yet.\n"
+            "Try describing symptoms like not starting, dim lights, overheating, exhaust smoke, or brake noise."
+        )
+
+    lines = [f"Evaluated {len(candidate_syms)} symptom indicator(s). Possible problems:"]
+    for idx, p in enumerate(possible, start=1):
+        lines.append("")
+        lines.append(f"{idx}. {p['fault']} ({p['score']}% match)")
+        if p.get("solution"):
+            lines.append(f"   Recommended Fix: {p['solution']}")
+    return "\n".join(lines)
+
+
+def find_partials(rules, facts_set, fired_rule_ids):
+    partial = []
+    for r in rules:
+        if r["id"] in fired_rule_ids or "fault" not in r:
+            continue
+        matched = [c for c in r["if"] if c in facts_set]
+        missing = [c for c in r["if"] if c not in facts_set]
+        if matched:
+            partial.append({
+                "id": r["id"],
+                "fault": r["fault"],
+                "solution": r.get("solution", ""),
+                "matched": matched,
+                "missing": missing,
+                "score": round(len(matched) / len(r["if"]) * 100),
+            })
+    partial.sort(key=lambda x: (-x["score"], x["id"]))
+    return partial[:5]
 
 
 def handle_api(path, data):
@@ -45,10 +160,9 @@ def handle_api(path, data):
             for item in fired_items
         ]
         fired_ids = {item["rule"]["id"] for item in fired_items}
-        partial_matches = find_partial_matches(rules_snapshot, set(final_facts), fired_ids)
         return {
             "diagnoses": diagnoses,
-            "partial_matches": partial_matches,
+            "partial_matches": find_partials(rules_snapshot, set(final_facts), fired_ids),
             "fired_rules": fired_formatted,
             "final_facts": sorted(final_facts),
         }
@@ -60,13 +174,12 @@ def handle_api(path, data):
         proven, trace, chain_rules, questions = backward_chaining(
             rules_snapshot, goal, symptoms, answers
         )
-        question_items = [{"key": q, "label": SYMPTOM_LABELS.get(q, q)} for q in questions]
         return {
             "proven": proven,
             "goal_label": GOAL_OPTIONS.get(goal, goal),
             "chain_rules": chain_rules,
             "trace": trace,
-            "questions": question_items,
+            "questions": [{"key": q, "label": SYMPTOM_LABELS.get(q, q)} for q in questions],
         }
 
     if path == "/api/rules":
@@ -92,7 +205,7 @@ def handle_api(path, data):
         symptoms = data.get("symptoms", [])
         if not message:
             return {"ok": False, "error": "Please enter a question."}
-        return {"ok": True, "reply": build_ukash_ai_reply(message, symptoms, rules_snapshot)}
+        return {"ok": True, "reply": build_ukash_reply(message, symptoms, rules_snapshot)}
 
     if path == "/api/evaluation":
         clean_rules, prep_stats = preprocess_rules(rules_snapshot)
