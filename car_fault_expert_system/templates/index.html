@@ -1,0 +1,1768 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CAR MECHANICS — Car Fault Diagnosis Expert System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,600;0,700;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #06080f;
+      --bg-2: #0b101d;
+      --surface: rgba(15, 22, 38, 0.88);
+      --surface-2: #152038;
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --flame: #ff4d00;
+      --flame-2: #ff7a2f;
+      --flame-glow: rgba(255, 77, 0, 0.28);
+      --turbo: #00e5ff;
+      --turbo-glow: rgba(0, 229, 255, 0.22);
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      font-family: "Plus Jakarta Sans", sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      min-height: 100vh;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    .grid-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+      background-size: 36px 36px;
+      mask-image: radial-gradient(ellipse 85% 65% at 50% 10%, #000 35%, transparent 100%);
+    }
+
+    .glow-spot {
+      position: fixed;
+      border-radius: 999px;
+      filter: blur(95px);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .glow-flame {
+      width: 440px;
+      height: 440px;
+      top: -120px;
+      right: -100px;
+      background: radial-gradient(circle, rgba(255, 77, 0, 0.36), transparent 70%);
+      animation: driftA 14s ease-in-out infinite alternate;
+    }
+
+    .glow-turbo {
+      width: 420px;
+      height: 420px;
+      bottom: -120px;
+      left: -100px;
+      background: radial-gradient(circle, rgba(0, 229, 255, 0.22), transparent 70%);
+      animation: driftB 17s ease-in-out infinite alternate;
+    }
+
+    @keyframes driftA {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(-35px, 40px) scale(1.08); }
+    }
+
+    @keyframes driftB {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(40px, -30px) scale(1.06); }
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes marquee {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.3); }
+    }
+
+    .anim-up { animation: slideUp 0.42s var(--ease) both; }
+    .anim-row { opacity: 0; animation: slideUp 0.34s var(--ease) forwards; }
+
+    h1, h2, h3, .font-tech { font-family: "Chakra Petch", sans-serif; }
+    code, pre { font-family: "JetBrains Mono", monospace; }
+
+    .ticker {
+      position: relative;
+      z-index: 25;
+      background: linear-gradient(90deg, rgba(255, 77, 0, 0.16), rgba(0, 229, 255, 0.12), rgba(255, 77, 0, 0.16));
+      border-bottom: 1px solid var(--border);
+      overflow: hidden;
+      white-space: nowrap;
+      font-size: 0.74rem;
+      font-family: "JetBrains Mono", monospace;
+      color: #e2e8f0;
+    }
+
+    .ticker-track {
+      display: inline-flex;
+      gap: 32px;
+      padding: 6px 0;
+      animation: marquee 28s linear infinite;
+    }
+
+    .ticker-track span { display: inline-flex; align-items: center; gap: 8px; }
+    .ticker-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--flame); }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(6, 8, 15, 0.82);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+
+    .brand-badge {
+      width: 44px;
+      height: 44px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, var(--flame), #c2410c);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      box-shadow: 0 0 26px var(--flame-glow);
+      transition: transform 0.3s var(--ease);
+    }
+
+    .brand:hover .brand-badge { transform: rotate(-5deg) scale(1.05); }
+
+    .brand-title {
+      font-family: "Chakra Petch", sans-serif;
+      font-weight: 700;
+      font-size: 1.22rem;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+
+    .brand-title em { font-style: italic; color: var(--flame-2); }
+    .brand-tag { font-size: 0.76rem; color: var(--muted); }
+
+    .top-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .status-chip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .status-chip strong { color: var(--text); }
+    .status-chip.hot strong { color: var(--flame-2); }
+
+    .pulse {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--ok);
+      animation: blink 1.8s infinite;
+    }
+
+    .hero-wrap {
+      position: relative;
+      z-index: 1;
+      max-width: 1480px;
+      margin: 20px auto 0;
+      padding: 0 24px;
+    }
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      background:
+        linear-gradient(115deg, rgba(6, 8, 15, 0.94) 15%, rgba(15, 22, 38, 0.72) 55%, rgba(255, 77, 0, 0.16) 100%),
+        url("https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1600&q=80") center/cover no-repeat;
+      padding: 32px 34px;
+      display: grid;
+      grid-template-columns: 1.35fr 0.85fr;
+      gap: 24px;
+      align-items: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+
+    @media (max-width: 980px) {
+      .hero { grid-template-columns: 1fr; padding: 24px 20px; }
+    }
+
+    .hero-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 77, 0, 0.18);
+      border: 1px solid rgba(255, 77, 0, 0.45);
+      color: #ff9a62;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 5px 11px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: clamp(1.6rem, 3vw, 2.45rem);
+      line-height: 1.12;
+      text-transform: uppercase;
+    }
+
+    .hero h1 span { color: var(--flame-2); }
+
+    .hero p {
+      margin: 0 0 18px;
+      color: #cbd5e1;
+      font-size: 0.92rem;
+      max-width: 62ch;
+    }
+
+    .hero-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    .telemetry-card {
+      background: rgba(6, 8, 15, 0.82);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+    }
+
+    .telemetry-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.75rem;
+      color: var(--turbo);
+      text-transform: uppercase;
+    }
+
+    .meter { margin-bottom: 12px; }
+    .meter:last-child { margin-bottom: 0; }
+
+    .meter-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: #cbd5e1;
+      margin-bottom: 5px;
+    }
+
+    .meter-top b { font-family: "JetBrains Mono", monospace; color: var(--text); }
+
+    .bar-track {
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.14);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 12%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--turbo), var(--flame));
+      transition: width 0.45s var(--ease);
+    }
+
+    .main-grid {
+      position: relative;
+      z-index: 1;
+      max-width: 1480px;
+      margin: 22px auto 0;
+      padding: 0 24px 52px;
+      display: grid;
+      grid-template-columns: 450px 1fr;
+      gap: 22px;
+      align-items: start;
+    }
+
+    @media (max-width: 1080px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.36);
+      transition: border-color 0.28s var(--ease);
+    }
+
+    .card:hover { border-color: rgba(255, 255, 255, 0.22); }
+
+    .card-title {
+      margin: 0 0 4px;
+      font-size: 1.06rem;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+
+    .card-sub { margin: 0 0 14px; font-size: 0.82rem; color: var(--muted); }
+
+    .scenario-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    button {
+      font-family: "Plus Jakarta Sans", sans-serif;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.22s var(--ease), border-color 0.22s var(--ease), background 0.22s var(--ease), box-shadow 0.22s var(--ease);
+    }
+
+    button:hover {
+      border-color: var(--flame-2);
+      background: #1d2b4b;
+      transform: translateY(-2px);
+    }
+
+    button:active { transform: translateY(0) scale(0.98); }
+
+    .sc-btn { text-align: left; padding: 9px 11px; font-size: 0.78rem; line-height: 1.3; }
+
+    .btn-flame {
+      background: linear-gradient(135deg, var(--flame), #ea580c);
+      border: none;
+      color: #fff;
+      padding: 10px 18px;
+      box-shadow: 0 8px 24px var(--flame-glow);
+    }
+
+    .btn-flame:hover {
+      filter: brightness(1.08);
+      border: none;
+      box-shadow: 0 12px 30px rgba(255, 77, 0, 0.42);
+    }
+
+    .btn-ghost {
+      background: rgba(15, 22, 38, 0.7);
+      border-color: rgba(0, 229, 255, 0.35);
+      color: var(--turbo);
+    }
+
+    .btn-yes {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(16, 185, 129, 0.5);
+      color: #6ee7b7;
+      padding: 6px 12px;
+    }
+
+    .btn-no {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(245, 158, 11, 0.5);
+      color: #fde047;
+      padding: 6px 12px;
+    }
+
+    .sev-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .sev-pill {
+      padding: 5px 10px;
+      font-size: 0.73rem;
+      border-radius: 999px;
+      background: var(--bg-2);
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .sev-pill.active[data-sev="all"] {
+      background: rgba(0, 229, 255, 0.16);
+      border-color: var(--turbo);
+      color: var(--turbo);
+    }
+
+    .sev-pill.active[data-sev="low"] {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: var(--ok);
+      color: #6ee7b7;
+    }
+
+    .sev-pill.active[data-sev="medium"] {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: var(--warn);
+      color: #fde047;
+    }
+
+    .sev-pill.active[data-sev="high"] {
+      background: rgba(255, 77, 0, 0.18);
+      border-color: var(--flame);
+      color: #ff9a62;
+    }
+
+    .sev-pill.active[data-sev="critical"] {
+      background: rgba(239, 68, 68, 0.22);
+      border-color: #ef4444;
+      color: #fca5a5;
+    }
+
+    .input-dark, input[type="text"], select {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-2);
+      color: var(--text);
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-size: 0.84rem;
+      outline: none;
+      transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+    }
+
+    .input-dark:focus, input[type="text"]:focus, select:focus {
+      border-color: var(--turbo);
+      box-shadow: 0 0 0 3px var(--turbo-glow);
+    }
+
+    .tile-matrix {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      max-height: 410px;
+      overflow-y: auto;
+      margin-top: 10px;
+      padding-right: 4px;
+    }
+
+    @media (max-width: 520px) {
+      .tile-matrix { grid-template-columns: 1fr; }
+    }
+
+    .sym-tile {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 10px 11px;
+      border-radius: 12px;
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.2s var(--ease), border-color 0.2s var(--ease), background 0.2s var(--ease), box-shadow 0.2s var(--ease);
+    }
+
+    .sym-tile:hover {
+      transform: translateY(-2px);
+      border-color: rgba(255, 255, 255, 0.28);
+      background: #121c33;
+    }
+
+    .sym-tile input.cb {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .sym-tile.selected-cyan {
+      border-color: var(--turbo);
+      background: rgba(0, 229, 255, 0.1);
+      box-shadow: 0 0 18px rgba(0, 229, 255, 0.16);
+    }
+
+    .sym-tile.selected-flame {
+      border-color: var(--flame-2);
+      background: rgba(255, 77, 0, 0.13);
+      box-shadow: 0 0 18px rgba(255, 77, 0, 0.2);
+    }
+
+    .tile-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tile-icon {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      background: var(--surface-2);
+      color: var(--turbo);
+      flex-shrink: 0;
+    }
+
+    .sym-tile.selected-flame .tile-icon { color: var(--flame-2); }
+
+    .tile-sev {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.65rem;
+      padding: 2px 6px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .tile-sev.low { color: #6ee7b7; border-color: rgba(16, 185, 129, 0.4); }
+    .tile-sev.medium { color: #fde047; border-color: rgba(245, 158, 11, 0.4); }
+    .tile-sev.high { color: #ff9a62; border-color: rgba(255, 77, 0, 0.45); }
+    .tile-sev.critical { color: #fca5a5; border-color: rgba(239, 68, 68, 0.55); }
+
+    .tile-label {
+      font-size: 0.79rem;
+      font-weight: 600;
+      line-height: 1.3;
+      color: #e2e8f0;
+    }
+
+    .scan-strip {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.78rem;
+    }
+
+    .scan-strip strong { font-family: "JetBrains Mono", monospace; color: var(--turbo); }
+
+    .nav-tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+
+    .nav-tab.active {
+      background: linear-gradient(135deg, var(--flame), #ea580c);
+      border-color: transparent;
+      color: #fff;
+      box-shadow: 0 6px 20px var(--flame-glow);
+    }
+
+    .mode-switch {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-bottom: 14px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .mode-switch button.active {
+      background: rgba(0, 229, 255, 0.14);
+      border-color: var(--turbo);
+      color: var(--turbo);
+    }
+
+    .controls-flex { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+    .controls-flex select {
+      width: auto;
+      min-width: 280px;
+      flex: 1 1 250px;
+    }
+
+    .group-label {
+      margin: 18px 0 10px;
+      font-family: "Chakra Petch", sans-serif;
+      font-size: 0.88rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--turbo);
+    }
+
+    .fault-card {
+      background: var(--surface-2);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-left: 4px solid var(--ok);
+      border-radius: 13px;
+      padding: 15px 17px;
+      margin-bottom: 12px;
+      transition: transform 0.24s var(--ease), box-shadow 0.24s var(--ease);
+    }
+
+    .fault-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 26px rgba(16, 185, 129, 0.14);
+    }
+
+    .fault-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+
+    .fault-title {
+      font-family: "Chakra Petch", sans-serif;
+      font-size: 1.04rem;
+      font-weight: 700;
+    }
+
+    .badge {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.72rem;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(255, 77, 0, 0.16);
+      color: #ff9a62;
+      border: 1px solid rgba(255, 77, 0, 0.35);
+    }
+
+    .badge-ok {
+      background: rgba(16, 185, 129, 0.16);
+      color: #6ee7b7;
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+
+    .badge-warn {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fde047;
+      border-color: rgba(245, 158, 11, 0.35);
+    }
+
+    .partial-box {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--warn);
+      border-radius: 11px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      font-size: 0.84rem;
+    }
+
+    .rule-item {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      font-size: 0.82rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .q-item {
+      background: var(--surface-2);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: 11px;
+      padding: 11px 14px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.84rem;
+    }
+
+    .empty-box {
+      background: var(--bg-2);
+      border: 1px dashed var(--border);
+      border-radius: 11px;
+      padding: 14px;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    pre.trace {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 12px;
+      font-size: 0.8rem;
+      color: #cbd5e1;
+      overflow-x: auto;
+      margin: 0;
+    }
+
+    .rule-form {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+
+    .form-cols {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .lbl { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; }
+
+    .tbl-box {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      background: var(--bg-2);
+      color: var(--muted);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .bot-fab {
+      position: fixed;
+      right: 22px;
+      bottom: 22px;
+      z-index: 45;
+      background: linear-gradient(135deg, var(--flame), #ea580c);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 12px 18px;
+      font-weight: 700;
+      box-shadow: 0 10px 28px var(--flame-glow);
+    }
+
+    .bot-drawer {
+      position: fixed;
+      right: 22px;
+      bottom: 76px;
+      width: min(380px, calc(100vw - 32px));
+      max-height: 470px;
+      z-index: 45;
+      background: var(--surface);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+
+    .bot-msgs {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 310px;
+      padding-right: 4px;
+    }
+
+    .msg {
+      padding: 9px 11px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      line-height: 1.45;
+    }
+
+    .msg-bot {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      align-self: flex-start;
+    }
+
+    .msg-user {
+      background: rgba(255, 77, 0, 0.2);
+      border: 1px solid rgba(255, 77, 0, 0.45);
+      align-self: flex-end;
+    }
+
+    .bot-input-row { display: flex; gap: 8px; }
+
+    .hidden { display: none !important; }
+
+    @media print {
+      body { background: #fff !important; color: #000 !important; }
+      .grid-bg, .glow-spot, .ticker, .topbar, .hero-wrap, aside, .nav-tabs, .mode-switch, .controls-flex, .bot-fab, .bot-drawer {
+        display: none !important;
+      }
+      .main-grid { display: block !important; margin: 0 !important; padding: 0 !important; max-width: 100% !important; }
+      .card { background: #fff !important; color: #000 !important; border: none !important; box-shadow: none !important; padding: 0 !important; }
+      .fault-card, .partial-box, .rule-item, .empty-box, pre.trace {
+        background: #f8fafc !important;
+        color: #000 !important;
+        border: 1px solid #cbd5e1 !important;
+        box-shadow: none !important;
+        opacity: 1 !important;
+        transform: none !important;
+        animation: none !important;
+      }
+      .badge { color: #000 !important; background: #e2e8f0 !important; border-color: #94a3b8 !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="grid-bg"></div>
+  <div class="glow-spot glow-flame"></div>
+  <div class="glow-spot glow-turbo"></div>
+
+  <div class="ticker">
+    <div class="ticker-track">
+      <span><i class="ticker-dot"></i> CAR MECHANICS DIAGNOSTIC BAY ONLINE</span>
+      <span><i class="ticker-dot"></i> UKASH AI SENIOR ADVISOR READY</span>
+      <span><i class="ticker-dot"></i> FORWARD &amp; BACKWARD CHAINING INFERENCE</span>
+      <span><i class="ticker-dot"></i> POWERTRAIN • BRAKES • CHARGING • COOLING</span>
+      <span><i class="ticker-dot"></i> CAR MECHANICS DIAGNOSTIC BAY ONLINE</span>
+      <span><i class="ticker-dot"></i> UKASH AI SENIOR ADVISOR READY</span>
+      <span><i class="ticker-dot"></i> FORWARD &amp; BACKWARD CHAINING INFERENCE</span>
+      <span><i class="ticker-dot"></i> POWERTRAIN • BRAKES • CHARGING • COOLING</span>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-badge">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 16H9m10 0h3v-3.15a1 1 0 0 0-.84-.99L16 11l-2.7-3.6a1 1 0 0 0-.8-.4H5.24a2 2 0 0 0-1.8 1.1l-.8 1.63A6 6 0 0 0 2 12.42V16h2"/>
+            <circle cx="6.5" cy="16.5" r="2.5"/>
+            <circle cx="16.5" cy="16.5" r="2.5"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">CAR <em>MECHANICS</em></div>
+          <div class="brand-tag">Automotive Fault Diagnosis Expert System • UKASH AI</div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <div class="status-chip"><i class="pulse"></i> Bay Active</div>
+        <div class="status-chip">Rules: <strong id="ruleCount">0</strong></div>
+        <div class="status-chip hot">Active Faults/Syms: <strong id="selCount">0</strong></div>
+      </div>
+    </div>
+  </header>
+
+  <section class="hero-wrap">
+    <div class="hero anim-up">
+      <div>
+        <div class="hero-kicker">CAR MECHANICS • UKASH AI Concierge</div>
+        <h1>Precision Car Fault <span>Diagnosis</span> &amp; Repair Guide</h1>
+        <p>Select vehicle symptom tiles from the diagnostic matrix or launch a preset fault scenario to run Forward or Backward Chaining with full rule-firing explanations.</p>
+        <div class="hero-btns">
+          <a href="#diagnostic-bay"><button type="button" class="btn-flame">Start Diagnostics</button></a>
+          <button type="button" class="btn-ghost" onclick="applyDemoAndRun()">Test Battery &amp; Charging Case</button>
+        </div>
+      </div>
+
+      <div class="telemetry-card">
+        <div class="telemetry-head">
+          <span>Vehicle Diagnostic Readout</span>
+          <span id="readoutTag">STANDBY</span>
+        </div>
+        <div class="meter">
+          <div class="meter-top"><span>Selected Symptoms Load</span><b id="loadPct">0%</b></div>
+          <div class="bar-track"><div class="bar-fill" id="loadBar" style="width: 0%;"></div></div>
+        </div>
+        <div class="meter">
+          <div class="meter-top"><span>Matched Faults</span><b id="faultCount">0</b></div>
+          <div class="bar-track"><div class="bar-fill" id="faultBar" style="width: 0%;"></div></div>
+        </div>
+        <div class="meter">
+          <div class="meter-top"><span>Rules Fired</span><b id="firedCount">0</b></div>
+          <div class="bar-track"><div class="bar-fill" id="firedBar" style="width: 0%;"></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <main id="diagnostic-bay" class="main-grid">
+    <aside>
+      <div class="card anim-up">
+        <h2 class="card-title">Quick Fault Scenarios</h2>
+        <p class="card-sub">Load realistic vehicle conditions in one click.</p>
+        <div id="presetGrid" class="scenario-grid"></div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <h2 class="card-title" style="margin:0;">Vehicle Symptoms Matrix</h2>
+          <button type="button" style="padding:5px 10px; font-size:0.75rem;" onclick="clearAll()">Clear</button>
+        </div>
+
+        <div class="sev-pills" id="sevPills">
+          <button type="button" class="sev-pill active" data-sev="all" onclick="setSeverity('all')">All</button>
+          <button type="button" class="sev-pill" data-sev="low" onclick="setSeverity('low')">Low</button>
+          <button type="button" class="sev-pill" data-sev="medium" onclick="setSeverity('medium')">Medium</button>
+          <button type="button" class="sev-pill" data-sev="high" onclick="setSeverity('high')">High</button>
+          <button type="button" class="sev-pill" data-sev="critical" onclick="setSeverity('critical')">Critical</button>
+        </div>
+
+        <input id="symSearch" class="input-dark" type="text" placeholder="Search symptom tile (e.g. crank, smoke, brake, idle)..." oninput="filterSym()" />
+        <div id="symList" class="tile-matrix"></div>
+
+        <div class="scan-strip">
+          <span>Status: <strong id="matrixStatus">Ready to Scan</strong></span>
+          <span>Selected: <strong id="matrixSelected">0</strong></span>
+        </div>
+      </div>
+    </aside>
+
+    <section>
+      <div class="nav-tabs">
+        <button id="tDiag" type="button" class="nav-tab active" onclick="switchTab('diag')">Diagnostic Console</button>
+        <button id="tKb" type="button" class="nav-tab" onclick="switchTab('kb')">Knowledge Base (<span id="tabRuleCount">0</span>)</button>
+        <button id="tEval" type="button" class="nav-tab" onclick="switchTab('eval')">Evaluation</button>
+      </div>
+
+      <div id="viewDiag" class="card anim-up">
+        <div class="mode-switch">
+          <button id="mFc" type="button" class="active" onclick="setMode('fc')">Forward Chaining (Symptoms &rarr; Fault &amp; Fix)</button>
+          <button id="mBc" type="button" onclick="setMode('bc')">Backward Chaining (Goal Verification)</button>
+        </div>
+
+        <div id="fcBox">
+          <h2 class="card-title">Forward Chaining Engine</h2>
+          <p class="card-sub">Matches selected symptoms against IF-THEN rules to diagnose faults, suggest repairs, and show fired rules.</p>
+          <div class="controls-flex">
+            <button type="button" class="btn-flame" onclick="runFC()">Run Fault Diagnosis</button>
+            <button type="button" class="btn-ghost" onclick="downloadReport('fc')">Download Report</button>
+            <button type="button" onclick="printReport()">Print Report</button>
+          </div>
+          <div id="fcRes" style="margin-top:16px;"></div>
+        </div>
+
+        <div id="bcBox" class="hidden">
+          <h2 class="card-title">Backward Chaining Goal Check</h2>
+          <p class="card-sub">Pick a fault goal (e.g. battery or charging fault) and verify it with interactive Yes/No checks.</p>
+          <div class="controls-flex">
+            <select id="goalSel" onchange="resetBC()"></select>
+            <button type="button" class="btn-flame" onclick="runBC()">Verify Goal</button>
+            <button type="button" onclick="resetBC()">Reset Answers</button>
+            <button type="button" class="btn-ghost" onclick="downloadReport('bc')">Download Report</button>
+            <button type="button" onclick="printReport()">Print Report</button>
+          </div>
+          <div id="bcQ" style="margin-top:14px;"></div>
+          <div id="bcRes" style="margin-top:14px;"></div>
+        </div>
+      </div>
+
+      <div id="viewKb" class="card anim-up hidden">
+        <h2 class="card-title">Knowledge Base Rules (<span id="kbHeadingCount">0</span>)</h2>
+        <p class="card-sub">Inspect all IF-THEN production rules or add a new rule live.</p>
+
+        <div class="rule-form">
+          <div class="form-cols">
+            <div>
+              <label class="lbl" for="newRuleId">Rule ID</label>
+              <input id="newRuleId" type="text" placeholder="e.g. R27" />
+            </div>
+            <div>
+              <label class="lbl" for="newRuleIf">IF Conditions (comma-separated)</label>
+              <input id="newRuleIf" type="text" placeholder="e.g. rough_idle, poor_acceleration" />
+            </div>
+            <div>
+              <label class="lbl" for="newRuleThen">THEN Fact</label>
+              <input id="newRuleThen" type="text" placeholder="e.g. fuel_injector_clog" />
+            </div>
+            <div>
+              <label class="lbl" for="newRuleFault">Fault Title (optional)</label>
+              <input id="newRuleFault" type="text" placeholder="e.g. Clogged Fuel Injector" />
+            </div>
+          </div>
+          <div style="margin-bottom:10px;">
+            <label class="lbl" for="newRuleSol">Repair Solution (optional)</label>
+            <input id="newRuleSol" type="text" placeholder="e.g. Clean or replace clogged fuel injectors and inspect fuel pressure." />
+          </div>
+          <div class="controls-flex">
+            <button type="button" class="btn-flame" onclick="addNewRule()">Add Rule</button>
+            <span id="ruleStatus" style="font-size:0.82rem; color:var(--muted);"></span>
+          </div>
+        </div>
+
+        <div class="tbl-box">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>IF Conditions</th>
+                <th>THEN Fact</th>
+                <th>Fault / Role</th>
+              </tr>
+            </thead>
+            <tbody id="rulesTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="viewEval" class="card anim-up hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+          <div>
+            <h2 class="card-title">System Evaluation &amp; Dataset Metrics</h2>
+            <p class="card-sub" style="margin-bottom:0;">Rule preprocessing summary, Forward/Backward chaining metrics, and scenario results.</p>
+          </div>
+          <button type="button" class="btn-ghost" onclick="loadEvaluation()">Refresh Metrics</button>
+        </div>
+
+        <div id="evalSummary" style="margin-top:16px;"></div>
+        <div class="tbl-box" style="margin-top:14px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Test Case</th>
+                <th>Expected Faults</th>
+                <th>Predicted Faults</th>
+                <th>Fired</th>
+                <th>Latency (ms)</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="evalTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <button type="button" class="bot-fab" onclick="toggleBot()">UKASH AI</button>
+
+  <div id="botDrawer" class="bot-drawer hidden">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <strong class="font-tech" style="text-transform:uppercase;">UKASH AI • VIP Advisor</strong>
+      <button type="button" style="padding:4px 9px; font-size:0.75rem;" onclick="toggleBot()">Close</button>
+    </div>
+    <div id="botMsgs" class="bot-msgs">
+      <div class="msg msg-bot">HI!<br />I Am UKASH AI.How Can I Help You?</div>
+    </div>
+    <div class="bot-input-row">
+      <input id="botInput" type="text" placeholder="Ask UKASH AI..." onkeydown="if(event.key==='Enter') sendBotMsg()" />
+      <button type="button" class="btn-flame" style="padding:8px 12px;" onclick="sendBotMsg()">Send</button>
+    </div>
+  </div>
+
+  <script>
+    const SYM_EN = {
+      "engine_not_cranking": "Engine does not crank / will not turn over",
+      "cranks_but_no_start": "Engine cranks normally but fails to start",
+      "dashboard_lights_dim": "Dashboard warning lights are very dim",
+      "dashboard_lights_bright": "Dashboard warning lights are bright / normal",
+      "clicking_sound_on_start": "Clicking sound heard when turning the ignition key",
+      "no_clicking_sound": "No clicking sound heard when turning the ignition key",
+      "fuel_gauge_empty": "Fuel gauge is empty or below reserve",
+      "no_fuel_pump_hum": "No faint fuel pump hum heard when switching ignition ON",
+      "spark_plug_wet_with_fuel": "Spark plug is wet with fuel but spark is weak or missing",
+      "engine_overheating": "Engine is overheating / temperature gauge is high",
+      "white_smoke_exhaust": "White smoke coming from the exhaust",
+      "blue_grey_smoke_exhaust": "Blue or grey smoke coming from the exhaust",
+      "black_smoke_exhaust": "Black smoke coming from the exhaust",
+      "coolant_leak_visible": "Visible coolant leak under or around the vehicle",
+      "radiator_fan_not_spinning": "Radiator cooling fan is not spinning",
+      "squealing_noise_engine_bay": "High-pitched squealing noise from the engine bay",
+      "noise_increases_with_rpm": "Noise pitch or frequency increases with engine RPM",
+      "grinding_noise_braking": "Grinding noise when applying the brakes",
+      "squeaking_noise_braking": "Squeaking noise when applying the brakes",
+      "clunking_noise_over_bumps": "Clunking noise when driving over bumps or potholes",
+      "vibration_steering_at_high_speed": "Steering wheel vibrates at highway / high speeds",
+      "vibration_braking": "Steering wheel or brake pedal vibrates while braking",
+      "battery_warning_light_on": "Battery warning light stays on while driving",
+      "dim_headlights_while_driving": "Headlights dim or flicker while driving",
+      "rough_idle": "Engine idles roughly or shakes at standstill",
+      "engine_stalling_at_stop": "Engine stalls at traffic stops or idle",
+      "poor_acceleration": "Poor acceleration or sluggish throttle response",
+      "burning_oil_smell_cabin": "Burning oil smell inside the cabin",
+      "sweet_smell_cabin": "Sweet coolant-like smell inside the cabin",
+      "burning_rubber_smell": "Burning rubber smell around the vehicle",
+      "car_pulls_to_one_side": "Vehicle pulls to one side on a straight road"
+    };
+
+    const SYM_SEV = {
+      "engine_not_cranking": "high",
+      "cranks_but_no_start": "high",
+      "dashboard_lights_dim": "medium",
+      "dashboard_lights_bright": "low",
+      "clicking_sound_on_start": "medium",
+      "no_clicking_sound": "medium",
+      "fuel_gauge_empty": "low",
+      "no_fuel_pump_hum": "high",
+      "spark_plug_wet_with_fuel": "high",
+      "engine_overheating": "critical",
+      "white_smoke_exhaust": "critical",
+      "blue_grey_smoke_exhaust": "high",
+      "black_smoke_exhaust": "medium",
+      "coolant_leak_visible": "high",
+      "radiator_fan_not_spinning": "high",
+      "squealing_noise_engine_bay": "medium",
+      "noise_increases_with_rpm": "medium",
+      "grinding_noise_braking": "critical",
+      "squeaking_noise_braking": "medium",
+      "clunking_noise_over_bumps": "medium",
+      "vibration_steering_at_high_speed": "medium",
+      "vibration_braking": "high",
+      "battery_warning_light_on": "high",
+      "dim_headlights_while_driving": "medium",
+      "rough_idle": "low",
+      "engine_stalling_at_stop": "high",
+      "poor_acceleration": "medium",
+      "burning_oil_smell_cabin": "high",
+      "sweet_smell_cabin": "high",
+      "burning_rubber_smell": "critical",
+      "car_pulls_to_one_side": "medium"
+    };
+
+    const SYM_ICON_KIND = {
+      "engine_overheating": "heat",
+      "white_smoke_exhaust": "heat",
+      "blue_grey_smoke_exhaust": "heat",
+      "black_smoke_exhaust": "heat",
+      "coolant_leak_visible": "heat",
+      "radiator_fan_not_spinning": "heat",
+      "grinding_noise_braking": "brake",
+      "squeaking_noise_braking": "brake",
+      "vibration_braking": "brake",
+      "clunking_noise_over_bumps": "brake",
+      "vibration_steering_at_high_speed": "brake",
+      "car_pulls_to_one_side": "brake",
+      "dashboard_lights_dim": "elec",
+      "dashboard_lights_bright": "elec",
+      "battery_warning_light_on": "elec",
+      "dim_headlights_while_driving": "elec",
+      "burning_oil_smell_cabin": "elec",
+      "sweet_smell_cabin": "elec",
+      "burning_rubber_smell": "elec"
+    };
+
+    const GOAL_EN = {
+      "battery_dead_or_weak": "Is there a dead or weak battery issue?",
+      "complete_charging_failure": "Is there a complete battery and charging system failure?",
+      "starter_motor_fault": "Is there a starter motor, relay, or ignition switch fault?",
+      "fuel_pump_failure": "Is there a fuel pump, fuse, or relay failure?",
+      "ignition_spark_failure": "Is there an ignition coil, spark plug, or sensor fault?",
+      "blown_head_gasket": "Is there a blown cylinder head gasket?",
+      "cooling_system_leak": "Is there a cooling system leak?",
+      "oil_leak_on_hot_parts": "Is engine oil leaking onto hot components?",
+      "engine_burning_oil": "Is the engine burning oil?",
+      "rich_fuel_mixture": "Is there a rich air-fuel mixture issue?",
+      "worn_serpentine_belt": "Is there a worn or loose serpentine belt?",
+      "belt_slippage_or_seized_pulley": "Is there belt slippage or a seized pulley?",
+      "worn_brake_pads": "Are the brake pads severely worn?",
+      "suspension_component_wear": "Is there suspension or steering linkage wear?",
+      "wheel_balance_alignment_issue": "Is there a wheel balancing or alignment issue?",
+      "warped_brake_rotors": "Are the brake rotors warped?",
+      "alternator_charging_fault": "Is there an alternator or charging system fault?",
+      "air_or_fuel_delivery_issue": "Is there an idle or air-fuel delivery issue?"
+    };
+
+    const boot = window.PY_BOOT || {};
+    const SYMPTOMS = boot.symptoms || SYM_EN;
+    const GOALS = boot.goals || GOAL_EN;
+    const SCENARIOS = boot.scenarios || {};
+    let RULES = boot.rules || [];
+    let bcAns = {};
+    let activeSev = "all";
+    let lastFcData = null;
+    let lastBcData = null;
+
+    function symLabel(key) { return SYM_EN[key] || SYMPTOMS[key] || key; }
+    function goalLabel(key) { return GOAL_EN[key] || GOALS[key] || key; }
+
+    function iconSvg(kind) {
+      if (kind === "heat") {
+        return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 14.76V5a2 2 0 1 0-4 0v9.76a4 4 0 1 0 4 0Z"/></svg>`;
+      }
+      if (kind === "brake") {
+        return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>`;
+      }
+      if (kind === "elec") {
+        return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>`;
+      }
+      return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="M9 12h6"/></svg>`;
+    }
+
+    function initUI() {
+      const presetGrid = document.getElementById("presetGrid");
+      for (const [name, keys] of Object.entries(SCENARIOS)) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "sc-btn";
+        btn.textContent = name;
+        btn.onclick = () => applyScenario(keys);
+        presetGrid.appendChild(btn);
+      }
+
+      const symList = document.getElementById("symList");
+      Object.keys(SYMPTOMS).forEach((key, idx) => {
+        const label = symLabel(key);
+        const sev = SYM_SEV[key] || "medium";
+        const kind = SYM_ICON_KIND[key] || "engine";
+        const accentClass = idx % 2 === 0 ? "selected-cyan" : "selected-flame";
+
+        const tile = document.createElement("label");
+        tile.className = "sym-tile";
+        tile.setAttribute("data-sev", sev);
+        tile.setAttribute("data-accent", accentClass);
+        tile.setAttribute("data-q", `${label.toLowerCase()} ${key.replaceAll("_", " ")} ${sev}`);
+        tile.innerHTML = `
+          <input type="checkbox" class="cb" value="${key}" onchange="onChangeSym()" />
+          <div class="tile-top">
+            <span class="tile-icon">${iconSvg(kind)}</span>
+            <span class="tile-sev ${sev}">${sev}</span>
+          </div>
+          <span class="tile-label">${label}</span>
+        `;
+        symList.appendChild(tile);
+      });
+
+      const goalSel = document.getElementById("goalSel");
+      for (const gKey of Object.keys(GOALS)) {
+        const opt = document.createElement("option");
+        opt.value = gKey;
+        opt.textContent = goalLabel(gKey);
+        goalSel.appendChild(opt);
+      }
+
+      renderRulesTable();
+      updateRuleCounts();
+      syncTileStates();
+      updTelemetry(0, 0);
+    }
+
+    function syncTileStates() {
+      let checkedTotal = 0;
+      document.querySelectorAll(".sym-tile").forEach(tile => {
+        const cb = tile.querySelector("input.cb");
+        const accent = tile.getAttribute("data-accent") || "selected-cyan";
+        tile.classList.remove("selected-cyan", "selected-flame");
+        if (cb && cb.checked) {
+          tile.classList.add(accent);
+          checkedTotal += 1;
+        }
+      });
+      document.getElementById("matrixSelected").textContent = checkedTotal;
+      document.getElementById("matrixStatus").textContent =
+        checkedTotal > 0 ? "Scanning Symptoms..." : "Ready to Scan";
+    }
+
+    function updateRuleCounts(total = RULES.length) {
+      document.getElementById("ruleCount").textContent = total;
+      document.getElementById("tabRuleCount").textContent = total;
+      document.getElementById("kbHeadingCount").textContent = total;
+    }
+
+    function renderRulesTable() {
+      const tbody = document.getElementById("rulesTbody");
+      tbody.innerHTML = RULES.map(r => `
+        <tr>
+          <td><span class="badge">${r.id}</span></td>
+          <td><code>${r.if.join(" AND ")}</code></td>
+          <td><code>${r.then_fact}</code></td>
+          <td>${r.fault || "Intermediate Fact"}</td>
+        </tr>
+      `).join("");
+    }
+
+    function updTelemetry(faults = 0, fired = 0) {
+      const syms = getSyms().length;
+      const totalSyms = Math.max(Object.keys(SYMPTOMS).length, 1);
+      const load = Math.min(100, Math.round((syms / totalSyms) * 100));
+
+      document.getElementById("selCount").textContent = syms;
+      document.getElementById("loadPct").textContent = `${load}%`;
+      document.getElementById("loadBar").style.width = `${load}%`;
+      document.getElementById("faultCount").textContent = faults;
+      document.getElementById("faultBar").style.width = `${Math.min(100, faults * 35)}%`;
+      document.getElementById("firedCount").textContent = fired;
+      document.getElementById("firedBar").style.width = `${Math.min(100, fired * 25)}%`;
+      document.getElementById("readoutTag").textContent =
+        faults > 0 ? "FAULT DETECTED" : syms > 0 ? "SCANNING" : "STANDBY";
+    }
+
+    function replayAnim(el) {
+      el.classList.remove("anim-up");
+      void el.offsetWidth;
+      el.classList.add("anim-up");
+    }
+
+    function getSyms() {
+      return Array.from(document.querySelectorAll(".cb:checked")).map(x => x.value);
+    }
+
+    function applyScenario(keys) {
+      const s = new Set(keys);
+      document.querySelectorAll(".cb").forEach(cb => cb.checked = s.has(cb.value));
+      onChangeSym();
+    }
+
+    function clearAll() {
+      applyScenario([]);
+      bcAns = {};
+      lastFcData = null;
+      lastBcData = null;
+      updTelemetry(0, 0);
+    }
+
+    function onChangeSym() {
+      bcAns = {};
+      syncTileStates();
+      updTelemetry(0, 0);
+    }
+
+    function setSeverity(sev) {
+      activeSev = sev;
+      document.querySelectorAll(".sev-pill").forEach(btn => {
+        btn.classList.toggle("active", btn.getAttribute("data-sev") === sev);
+      });
+      filterSym();
+    }
+
+    function filterSym() {
+      const q = document.getElementById("symSearch").value.toLowerCase().trim();
+      document.querySelectorAll(".sym-tile").forEach(tile => {
+        const sev = tile.getAttribute("data-sev");
+        const hay = tile.getAttribute("data-q") || "";
+        const sevOk = activeSev === "all" || sev === activeSev;
+        const textOk = !q || hay.includes(q);
+        tile.style.display = (sevOk && textOk) ? "flex" : "none";
+      });
+    }
+
+    function switchTab(t) {
+      const diagEl = document.getElementById("viewDiag");
+      const kbEl = document.getElementById("viewKb");
+      const evalEl = document.getElementById("viewEval");
+      diagEl.classList.toggle("hidden", t !== "diag");
+      kbEl.classList.toggle("hidden", t !== "kb");
+      evalEl.classList.toggle("hidden", t !== "eval");
+      document.getElementById("tDiag").classList.toggle("active", t === "diag");
+      document.getElementById("tKb").classList.toggle("active", t === "kb");
+      document.getElementById("tEval").classList.toggle("active", t === "eval");
+      const activeEl = t === "diag" ? diagEl : t === "kb" ? kbEl : evalEl;
+      replayAnim(activeEl);
+      if (t === "eval") {
+        loadEvaluation();
+      }
+    }
+
+    async function loadEvaluation() {
+      const res = await fetch("/api/evaluation");
+      const data = await res.json();
+      const prep = data.preprocessing || {};
+      const fc = data.forward_chaining || {};
+
+      document.getElementById("evalSummary").innerHTML = `
+        <div class="controls-flex">
+          <div class="status-chip">Clean Rules: <strong>${prep.final_count ?? 0}</strong></div>
+          <div class="status-chip">Unique Symptoms: <strong>${prep.unique_symptoms_in_rules ?? 0}</strong></div>
+          <div class="status-chip">Accuracy: <strong>${((fc.exact_match_accuracy ?? 0) * 100).toFixed(1)}%</strong></div>
+          <div class="status-chip">F1 Score: <strong>${fc.f1_score ?? 0}</strong></div>
+          <div class="status-chip">Avg Latency: <strong>${fc.avg_latency_ms ?? 0} ms</strong></div>
+        </div>
+      `;
+
+      const cases = fc.cases || [];
+      document.getElementById("evalTbody").innerHTML = cases.map(c => `
+        <tr>
+          <td><strong>${c.case}</strong></td>
+          <td><code>${(c.expected || []).join(", ") || "None"}</code></td>
+          <td><code>${(c.predicted || []).join(", ") || "None"}</code></td>
+          <td>${c.fired_count ?? 0}</td>
+          <td>${c.latency_ms ?? 0}</td>
+          <td><span class="badge ${c.exact_match ? "badge-ok" : "badge-warn"}">${c.exact_match ? "PASS" : "CHECK"}</span></td>
+        </tr>
+      `).join("");
+    }
+
+    function setMode(m) {
+      document.getElementById("fcBox").classList.toggle("hidden", m !== "fc");
+      document.getElementById("bcBox").classList.toggle("hidden", m !== "bc");
+      document.getElementById("mFc").classList.toggle("active", m === "fc");
+      document.getElementById("mBc").classList.toggle("active", m === "bc");
+    }
+
+    function applyDemoAndRun() {
+      switchTab("diag");
+      setMode("fc");
+      applyScenario([
+        "engine_not_cranking",
+        "dashboard_lights_dim",
+        "battery_warning_light_on",
+        "dim_headlights_while_driving"
+      ]);
+      runFC();
+    }
+
+    async function runFC() {
+      const symptoms = getSyms();
+      const box = document.getElementById("fcRes");
+      if (!symptoms.length) {
+        lastFcData = null;
+        updTelemetry(0, 0);
+        box.innerHTML = `<div class="empty-box anim-row" style="animation-delay:0ms">Select at least one vehicle symptom tile or choose a preset scenario on the left.</div>`;
+        return;
+      }
+
+      const res = await fetch("/api/forward", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ symptoms })
+      });
+      const data = await res.json();
+      lastFcData = { symptoms, ...data };
+      updTelemetry(data.diagnoses.length, data.fired_rules.length);
+
+      let delay = 0;
+      let html = `<div class="group-label anim-row" style="animation-delay:${delay}ms">Diagnosed Faults &amp; Repair Solutions</div>`;
+      delay += 50;
+
+      if (data.diagnoses.length) {
+        data.diagnoses.forEach(d => {
+          html += `
+            <div class="fault-card anim-row" style="animation-delay:${delay}ms">
+              <div class="fault-top">
+                <span class="fault-title">${d.fault}</span>
+                <span class="badge badge-ok">${d.id} • CONFIRMED</span>
+              </div>
+              <div style="font-size:0.79rem; color:var(--muted); margin-bottom:8px;">
+                IF <code>${d.if.join(" AND ")}</code> &rarr; <code>${d.then_fact}</code>
+              </div>
+              <div style="font-size:0.88rem;"><strong>Recommended Fix:</strong> ${d.solution}</div>
+            </div>
+          `;
+          delay += 60;
+        });
+      } else {
+        html += `<div class="empty-box anim-row" style="animation-delay:${delay}ms">No complete fault rule matched yet. Check partial matches below to see which additional symptom completes a diagnosis.</div>`;
+        delay += 60;
+      }
+
+      if (data.partial_matches && data.partial_matches.length) {
+        html += `<div class="group-label anim-row" style="animation-delay:${delay}ms">Partial Matches (Additional Checks)</div>`;
+        delay += 50;
+        data.partial_matches.forEach(p => {
+          const missLabels = p.missing.map(m => symLabel(m)).join(", ");
+          html += `
+            <div class="partial-box anim-row" style="animation-delay:${delay}ms">
+              <div class="fault-top">
+                <strong>${p.fault}</strong>
+                <span class="badge badge-warn">${p.id} • ${p.score}% Match</span>
+              </div>
+              <div style="color:var(--muted); font-size:0.8rem; margin-top:4px;">
+                Also verify: <span style="color:var(--text);">${missLabels}</span>
+              </div>
+            </div>
+          `;
+          delay += 50;
+        });
+      }
+
+      html += `<div class="group-label anim-row" style="animation-delay:${delay}ms">Fired Rules Explanation (${data.fired_rules.length})</div>`;
+      delay += 50;
+
+      if (data.fired_rules.length) {
+        data.fired_rules.forEach((r, idx) => {
+          html += `
+            <div class="rule-item anim-row" style="animation-delay:${delay}ms">
+              <span><b>${idx + 1}.</b> <code>IF (${r.if.join(" AND ")}) THEN ${r.then_fact}</code></span>
+              <span class="badge">${r.id}${r.newly_derived ? " • Derived" : ""}</span>
+            </div>
+          `;
+          delay += 45;
+        });
+      } else {
+        html += `<div class="empty-box anim-row" style="animation-delay:${delay}ms">No rules fired for this selection.</div>`;
+      }
+
+      box.innerHTML = html;
+    }
+
+    function resetBC() {
+      bcAns = {};
+      lastBcData = null;
+      document.getElementById("bcQ").innerHTML = "";
+      document.getElementById("bcRes").innerHTML = "";
+    }
+
+    function ansQ(k, v) {
+      bcAns[k] = v;
+      runBC();
+    }
+
+    async function runBC() {
+      const goal = document.getElementById("goalSel").value;
+      const symptoms = getSyms();
+      const res = await fetch("/api/backward", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ goal, symptoms, answers: bcAns })
+      });
+      const data = await res.json();
+      lastBcData = { goal, symptoms, ...data };
+      updTelemetry(data.proven ? 1 : 0, data.chain_rules.length);
+
+      const qDiv = document.getElementById("bcQ");
+      if (!data.proven && data.questions.length) {
+        let qh = `<div class="group-label anim-row" style="animation-delay:0ms">Follow-Up Inspection Prompts</div>`;
+        data.questions.forEach((q, idx) => {
+          qh += `
+            <div class="q-item anim-row" style="animation-delay:${(idx + 1) * 50}ms">
+              <span>${symLabel(q.key)}</span>
+              <div style="display:flex; gap:8px;">
+                <button type="button" class="btn-yes" onclick="ansQ('${q.key}', 'yes')">Yes</button>
+                <button type="button" class="btn-no" onclick="ansQ('${q.key}', 'no')">No</button>
+              </div>
+            </div>
+          `;
+        });
+        qDiv.innerHTML = qh;
+      } else {
+        qDiv.innerHTML = "";
+      }
+
+      const title = goalLabel(goal);
+      const rDiv = document.getElementById("bcRes");
+      let rh = `<div class="group-label anim-row" style="animation-delay:0ms">Goal Verification &amp; Repair</div>`;
+
+      if (data.proven) {
+        rh += `
+          <div class="fault-card anim-row" style="animation-delay:50ms">
+            <div class="fault-top">
+              <span class="fault-title">${title}</span>
+              <span class="badge badge-ok">PROVEN</span>
+            </div>
+          </div>
+        `;
+      } else {
+        rh += `
+          <div class="partial-box anim-row" style="animation-delay:50ms">
+            <div class="fault-top">
+              <strong>${title}</strong>
+              <span class="badge badge-warn">NOT PROVEN YET</span>
+            </div>
+          </div>
+        `;
+      }
+
+      data.chain_rules.forEach((r, idx) => {
+        if (r.fault && r.solution) {
+          rh += `
+            <div class="fault-card anim-row" style="animation-delay:${100 + idx * 55}ms">
+              <div class="fault-top">
+                <span class="fault-title">${r.fault}</span>
+                <span class="badge badge-ok">${r.id}</span>
+              </div>
+              <div style="font-size:0.88rem;"><strong>Recommended Fix:</strong> ${r.solution}</div>
+            </div>
+          `;
+        }
+      });
+
+      rh += `<div class="group-label anim-row" style="animation-delay:140ms">Inference Trace</div><pre class="trace anim-row" style="animation-delay:180ms">${data.trace.join("\n")}</pre>`;
+      rDiv.innerHTML = rh;
+    }
+
+    function downloadReport(mode) {
+      const nowStr = new Date().toLocaleString();
+      const syms = getSyms().map(s => `- ${symLabel(s)} (${s})`);
+      let lines = [
+        "CAR MECHANICS — AUTOMOTIVE FAULT DIAGNOSIS REPORT",
+        "Generated By: UKASH AI Diagnostic System",
+        `Generated At: ${nowStr}`,
+        "==================================================",
+        "",
+        "SELECTED SYMPTOMS:",
+        syms.length ? syms.join("\n") : "- None selected",
+        ""
+      ];
+
+      if (mode === "fc") {
+        lines.push("MODE: Forward Chaining");
+        if (!lastFcData) {
+          lines.push("No Forward Chaining diagnosis run yet.");
+        } else {
+          lines.push("", "DIAGNOSED FAULTS & SOLUTIONS:");
+          if (lastFcData.diagnoses && lastFcData.diagnoses.length) {
+            lastFcData.diagnoses.forEach((d, i) => {
+              lines.push(`${i + 1}. [${d.id}] ${d.fault}`);
+              lines.push(`   Recommended Fix: ${d.solution}`);
+            });
+          } else {
+            lines.push("- No confirmed fault rule matched.");
+          }
+          lines.push("", "FIRED RULES:");
+          if (lastFcData.fired_rules && lastFcData.fired_rules.length) {
+            lastFcData.fired_rules.forEach((r, i) => {
+              lines.push(`${i + 1}. ${r.id}: IF (${r.if.join(" AND ")}) THEN ${r.then_fact}`);
+            });
+          } else {
+            lines.push("- None");
+          }
+        }
+      } else {
+        lines.push("MODE: Backward Chaining");
+        if (!lastBcData) {
+          lines.push("No Backward Chaining goal verification run yet.");
+        } else {
+          lines.push(`Goal: ${goalLabel(lastBcData.goal)}`);
+          lines.push(`Status: ${lastBcData.proven ? "PROVEN" : "NOT PROVEN YET"}`);
+          lines.push("", "SOLUTIONS FROM CHAIN:");
+          const fixes = (lastBcData.chain_rules || []).filter(r => r.fault && r.solution);
+          if (fixes.length) {
+            fixes.forEach((r, i) => {
+              lines.push(`${i + 1}. [${r.id}] ${r.fault}`);
+              lines.push(`   Recommended Fix: ${r.solution}`);
+            });
+          } else {
+            lines.push("- No repair solution rule triggered.");
+          }
+          lines.push("", "INFERENCE TRACE:", ...(lastBcData.trace || []));
+        }
+      }
+
+      const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `car-mechanics-report-${mode}-${Date.now()}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function printReport() {
+      window.print();
+    }
+
+    async function addNewRule() {
+      const id = document.getElementById("newRuleId").value.trim();
+      const rawIf = document.getElementById("newRuleIf").value.split(",").map(s => s.trim()).filter(Boolean);
+      const then_fact = document.getElementById("newRuleThen").value.trim();
+      const fault = document.getElementById("newRuleFault").value.trim();
+      const solution = document.getElementById("newRuleSol").value.trim();
+      const statusEl = document.getElementById("ruleStatus");
+
+      const res = await fetch("/api/rules", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, if: rawIf, then_fact, fault, solution })
+      });
+      const data = await res.json();
+
+      if (!data.ok) {
+        statusEl.style.color = "#fde047";
+        statusEl.textContent = data.error || "Could not add rule.";
+        return;
+      }
+
+      RULES.push(data.rule);
+      renderRulesTable();
+      updateRuleCounts(data.total_rules);
+
+      document.getElementById("newRuleId").value = "";
+      document.getElementById("newRuleIf").value = "";
+      document.getElementById("newRuleThen").value = "";
+      document.getElementById("newRuleFault").value = "";
+      document.getElementById("newRuleSol").value = "";
+
+      statusEl.style.color = "#6ee7b7";
+      statusEl.textContent = `Added ${data.rule.id} to Knowledge Base.`;
+    }
+
+    function toggleBot() {
+      const drawer = document.getElementById("botDrawer");
+      drawer.classList.toggle("hidden");
+      if (!drawer.classList.contains("hidden")) {
+        document.getElementById("botInput").focus();
+      }
+    }
+
+    async function sendBotMsg() {
+      const input = document.getElementById("botInput");
+      const msgs = document.getElementById("botMsgs");
+      const text = input.value.trim();
+      if (!text) return;
+
+      msgs.innerHTML += `<div class="msg msg-user">${text}</div>`;
+      input.value = "";
+      msgs.scrollTop = msgs.scrollHeight;
+
+      const res = await fetch("/api/assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: text, symptoms: getSyms() })
+      });
+      const data = await res.json();
+      const reply = data.ok ? data.reply : (data.error || "No response.");
+      const safeReply = reply
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/\n/g, "<br>");
+      msgs.innerHTML += `<div class="msg msg-bot">${safeReply}</div>`;
+      msgs.scrollTop = msgs.scrollHeight;
+    }
+
+    initUI();
+  </script>
+</body>
+</html>
+

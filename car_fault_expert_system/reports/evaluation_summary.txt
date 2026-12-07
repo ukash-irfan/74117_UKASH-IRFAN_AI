@@ -1,0 +1,41 @@
+CAR MECHANICS — DATASET PREPROCESSING & EVALUATION REPORT
+==========================================================
+Raw Rules Loaded:        24
+Dropped Invalid Rules:     0
+Dropped Duplicate Rules:   0
+Flagged Unknown Symptoms:  2
+Clean Rules Retained:      24
+Unique Symptoms in Rules:  33
+Unique Fault Categories:   24
+Avg Conditions per Rule:   1.88
+
+FORWARD CHAINING METRICS
+------------------------
+Test Cases Evaluated:      8
+Exact Match Accuracy:      25.00%
+Precision:                 0.3000
+Recall:                    0.3000
+F1 Score:                  0.3000
+Total Rules Fired:         10
+Avg Inference Latency:     0.0261 ms
+
+BACKWARD CHAINING GOAL CHECKS
+-----------------------------
+- battery_dead_or_weak: questions=2, trace_steps=3, latency=0.3806 ms
+- complete_charging_failure: questions=4, trace_steps=7, latency=0.0231 ms
+- starter_motor_fault: questions=3, trace_steps=4, latency=0.0129 ms
+- fuel_pump_failure: questions=2, trace_steps=3, latency=0.0148 ms
+- ignition_spark_failure: questions=2, trace_steps=3, latency=0.0149 ms
+- blown_head_gasket: questions=3, trace_steps=4, latency=0.0126 ms
+- cooling_system_leak: questions=2, trace_steps=3, latency=0.0091 ms
+- oil_leak_on_hot_parts: questions=2, trace_steps=3, latency=0.0126 ms
+- engine_burning_oil: questions=2, trace_steps=3, latency=0.0114 ms
+- rich_fuel_mixture: questions=2, trace_steps=3, latency=0.0142 ms
+- worn_serpentine_belt: questions=2, trace_steps=3, latency=0.0088 ms
+- belt_slippage_or_seized_pulley: questions=2, trace_steps=3, latency=0.0088 ms
+- worn_brake_pads: questions=1, trace_steps=2, latency=0.0121 ms
+- suspension_component_wear: questions=1, trace_steps=2, latency=0.0104 ms
+- wheel_balance_alignment_issue: questions=1, trace_steps=2, latency=0.0151 ms
+- warped_brake_rotors: questions=1, trace_steps=2, latency=0.0084 ms
+- alternator_charging_fault: questions=2, trace_steps=3, latency=0.0109 ms
+- air_or_fuel_delivery_issue: questions=2, trace_steps=3, latency=0.0158 ms
