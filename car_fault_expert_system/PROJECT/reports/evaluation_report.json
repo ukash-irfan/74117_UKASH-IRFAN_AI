@@ -1,0 +1,343 @@
+{
+  "preprocessing": {
+    "raw_count": 24,
+    "dropped_invalid": 0,
+    "dropped_duplicates": 0,
+    "unknown_symptoms_flagged": 2,
+    "final_count": 24,
+    "unique_symptoms_in_rules": 33,
+    "unique_fault_facts": 24,
+    "avg_conditions_per_rule": 1.88,
+    "symptom_frequency": {
+      "engine_overheating": 4,
+      "engine_not_cranking": 3,
+      "cranks_but_no_start": 3,
+      "dashboard_lights_bright": 2,
+      "burning_oil_smell_cabin": 2,
+      "poor_acceleration": 2,
+      "squealing_noise_engine_bay": 2,
+      "rough_idle": 2,
+      "dashboard_lights_dim": 1,
+      "clicking_sound_on_start": 1,
+      "no_clicking_sound": 1,
+      "fuel_gauge_empty": 1,
+      "no_fuel_pump_hum": 1,
+      "spark_plug_wet_with_fuel": 1,
+      "white_smoke_exhaust": 1,
+      "sweet_smell_cabin": 1,
+      "coolant_leak_visible": 1,
+      "radiator_fan_not_spinning": 1,
+      "blue_grey_smoke_exhaust": 1,
+      "black_smoke_exhaust": 1,
+      "noise_increases_with_rpm": 1,
+      "burning_rubber_smell": 1,
+      "grinding_noise_braking": 1,
+      "squeaking_noise_braking": 1,
+      "vibration_braking": 1,
+      "clunking_noise_over_bumps": 1,
+      "vibration_steering_at_high_speed": 1,
+      "car_pulls_to_one_side": 1,
+      "battery_warning_light_on": 1,
+      "dim_headlights_while_driving": 1,
+      "battery_dead_or_weak": 1,
+      "alternator_charging_fault": 1,
+      "engine_stalling_at_stop": 1
+    },
+    "fault_distribution": {
+      "Dead or Weak 12V Battery": 1,
+      "Starter Motor or Solenoid Fault": 1,
+      "Ignition Switch or Neutral Safety Switch Fault": 1,
+      "Empty Fuel Tank": 1,
+      "Fuel Pump or Fuel Pump Relay Failure": 1,
+      "Ignition Coil or Spark Plug Failure": 1,
+      "Blown Cylinder Head Gasket": 1,
+      "Coolant Leak (Radiator, Hose, or Water Pump)": 1,
+      "Cooling Fan or Thermostat Failure": 1,
+      "Internal Engine Oil Burning (Piston Rings / Valve Seals)": 1,
+      "Over-Rich Air-Fuel Mixture": 1,
+      "External Oil Leak onto Hot Exhaust Manifold": 1,
+      "Worn or Loose Serpentine Drive Belt": 1,
+      "Seized Accessory Pulley or Severe Belt Slippage": 1,
+      "Severely Worn Brake Pads (Metal-on-Metal)": 1,
+      "Glazed Brake Pads or Missing Anti-Rattle Shims": 1,
+      "Warped Brake Rotors": 1,
+      "Worn Ball Joints, Control Arm Bushings, or Sway Bar Links": 1,
+      "Unbalanced Wheels or Bent Rim": 1,
+      "Wheel Alignment Off or Uneven Tire Pressure": 1,
+      "Alternator or Voltage Regulator Charging Failure": 1,
+      "Complete Battery & Charging System Failure": 1,
+      "Dirty Throttle Body, Vacuum Leak, or IAC Valve Fault": 1,
+      "Engine Cylinder Misfire (Spark Plug / Fuel Injector)": 1
+    }
+  },
+  "forward_chaining": {
+    "total_cases": 8,
+    "exact_match_accuracy": 0.25,
+    "precision": 0.3,
+    "recall": 0.3,
+    "f1_score": 0.3,
+    "total_fired_rules": 10,
+    "avg_latency_ms": 0.0261,
+    "cases": [
+      {
+        "case": "Battery & Charging Failure",
+        "expected": [
+          "Alternator Charging System Fault",
+          "Complete Battery & Charging System Failure",
+          "Dead or Weak 12V Battery"
+        ],
+        "predicted": [
+          "Alternator or Voltage Regulator Charging Failure",
+          "Complete Battery & Charging System Failure",
+          "Dead or Weak 12V Battery"
+        ],
+        "fired_count": 3,
+        "latency_ms": 0.0319,
+        "exact_match": false
+      },
+      {
+        "case": "Cranks But No Fuel",
+        "expected": [
+          "Fuel Pump, Fuse, or Relay Failure"
+        ],
+        "predicted": [
+          "Fuel Pump or Fuel Pump Relay Failure"
+        ],
+        "fired_count": 1,
+        "latency_ms": 0.0401,
+        "exact_match": false
+      },
+      {
+        "case": "Overheating & Head Gasket",
+        "expected": [
+          "Blown Cylinder Head Gasket"
+        ],
+        "predicted": [],
+        "fired_count": 0,
+        "latency_ms": 0.0295,
+        "exact_match": false
+      },
+      {
+        "case": "Critical Brake Grinding",
+        "expected": [
+          "Critically Worn Brake Pads (Metal-on-Metal)",
+          "Warped or Uneven Front Brake Rotors"
+        ],
+        "predicted": [
+          "Severely Worn Brake Pads (Metal-on-Metal)",
+          "Warped Brake Rotors"
+        ],
+        "fired_count": 2,
+        "latency_ms": 0.027,
+        "exact_match": false
+      },
+      {
+        "case": "Belt & Pulley Burning",
+        "expected": [
+          "Severe Belt Slippage or Seized Accessory Pulley",
+          "Worn or Loose Serpentine Drive Belt"
+        ],
+        "predicted": [
+          "Seized Accessory Pulley or Severe Belt Slippage",
+          "Worn or Loose Serpentine Drive Belt"
+        ],
+        "fired_count": 2,
+        "latency_ms": 0.027,
+        "exact_match": false
+      },
+      {
+        "case": "Rough Idle & Stalling",
+        "expected": [
+          "Dirty Throttle Body, Vacuum Leak, or Clogged Fuel Injector"
+        ],
+        "predicted": [
+          "Dirty Throttle Body, Vacuum Leak, or IAC Valve Fault",
+          "Engine Cylinder Misfire (Spark Plug / Fuel Injector)"
+        ],
+        "fired_count": 2,
+        "latency_ms": 0.0268,
+        "exact_match": false
+      },
+      {
+        "case": "Empty Symptoms Edge Case",
+        "expected": [],
+        "predicted": [],
+        "fired_count": 0,
+        "latency_ms": 0.0135,
+        "exact_match": true
+      },
+      {
+        "case": "Partial Charging Symptoms Only",
+        "expected": [],
+        "predicted": [],
+        "fired_count": 0,
+        "latency_ms": 0.0133,
+        "exact_match": true
+      }
+    ]
+  },
+  "backward_chaining": [
+    {
+      "goal": "battery_dead_or_weak",
+      "goal_label": "Is there a dead or weak battery issue?",
+      "proven_without_answers": false,
+      "questions_generated": 2,
+      "chain_rules_count": 0,
+      "trace_steps": 3,
+      "latency_ms": 0.3806
+    },
+    {
+      "goal": "complete_charging_failure",
+      "goal_label": "Is there a complete battery and charging system failure?",
+      "proven_without_answers": false,
+      "questions_generated": 4,
+      "chain_rules_count": 0,
+      "trace_steps": 7,
+      "latency_ms": 0.0231
+    },
+    {
+      "goal": "starter_motor_fault",
+      "goal_label": "Is there a starter motor, relay, or ignition switch fault?",
+      "proven_without_answers": false,
+      "questions_generated": 3,
+      "chain_rules_count": 0,
+      "trace_steps": 4,
+      "latency_ms": 0.0129
+    },
+    {
+      "goal": "fuel_pump_failure",
+      "goal_label": "Is there a fuel pump, fuse, or relay failure?",
+      "proven_without_answers": false,
+      "questions_generated": 2,
+      "chain_rules_count": 0,
+      "trace_steps": 3,
+      "latency_ms": 0.0148
+    },
+    {
+      "goal": "ignition_spark_failure",
+      "goal_label": "Is there an ignition coil, spark plug, or sensor fault?",
+      "proven_without_answers": false,
+      "questions_generated": 2,
+      "chain_rules_count": 0,
+      "trace_steps": 3,
+      "latency_ms": 0.0149
+    },
+    {
+      "goal": "blown_head_gasket",
+      "goal_label": "Is there a blown cylinder head gasket?",
+      "proven_without_answers": false,
+      "questions_generated": 3,
+      "chain_rules_count": 0,
+      "trace_steps": 4,
+      "latency_ms": 0.0126
+    },
+    {
+      "goal": "cooling_system_leak",
+      "goal_label": "Is there a cooling system leak?",
+      "proven_without_answers": false,
+      "questions_generated": 2,
+      "chain_rules_count": 0,
+      "trace_steps": 3,
+      "latency_ms": 0.0091
+    },
+    {
+      "goal": "oil_leak_on_hot_parts",
+      "goal_label": "Is engine oil leaking onto hot components?",
+      "proven_without_answers": false,
+      "questions_generated": 2,
+      "chain_rules_count": 0,
+      "trace_steps": 3,
+      "latency_ms": 0.0126
+    },
+    {
+      "goal": "engine_burning_oil",
+      "goal_label": "Is the engine burning oil?",
+      "proven_without_answers": false,
+      "questions_generated": 2,
+      "chain_rules_count": 0,
+      "trace_steps": 3,
+      "latency_ms": 0.0114
+    },
+    {
+      "goal": "rich_fuel_mixture",
+      "goal_label": "Is there a rich air-fuel mixture issue?",
+      "proven_without_answers": false,
+      "questions_generated": 2,
+      "chain_rules_count": 0,
+      "trace_steps": 3,
+      "latency_ms": 0.0142
+    },
+    {
+      "goal": "worn_serpentine_belt",
+      "goal_label": "Is there a worn or loose serpentine belt?",
+      "proven_without_answers": false,
+      "questions_generated": 2,
+      "chain_rules_count": 0,
+      "trace_steps": 3,
+      "latency_ms": 0.0088
+    },
+    {
+      "goal": "belt_slippage_or_seized_pulley",
+      "goal_label": "Is there belt slippage or a seized pulley?",
+      "proven_without_answers": false,
+      "questions_generated": 2,
+      "chain_rules_count": 0,
+      "trace_steps": 3,
+      "latency_ms": 0.0088
+    },
+    {
+      "goal": "worn_brake_pads",
+      "goal_label": "Are the brake pads severely worn?",
+      "proven_without_answers": false,
+      "questions_generated": 1,
+      "chain_rules_count": 0,
+      "trace_steps": 2,
+      "latency_ms": 0.0121
+    },
+    {
+      "goal": "suspension_component_wear",
+      "goal_label": "Is there suspension or steering linkage wear?",
+      "proven_without_answers": false,
+      "questions_generated": 1,
+      "chain_rules_count": 0,
+      "trace_steps": 2,
+      "latency_ms": 0.0104
+    },
+    {
+      "goal": "wheel_balance_alignment_issue",
+      "goal_label": "Is there a wheel balancing or alignment issue?",
+      "proven_without_answers": false,
+      "questions_generated": 1,
+      "chain_rules_count": 0,
+      "trace_steps": 2,
+      "latency_ms": 0.0151
+    },
+    {
+      "goal": "warped_brake_rotors",
+      "goal_label": "Are the brake rotors warped?",
+      "proven_without_answers": false,
+      "questions_generated": 1,
+      "chain_rules_count": 0,
+      "trace_steps": 2,
+      "latency_ms": 0.0084
+    },
+    {
+      "goal": "alternator_charging_fault",
+      "goal_label": "Is there an alternator or charging system fault?",
+      "proven_without_answers": false,
+      "questions_generated": 2,
+      "chain_rules_count": 0,
+      "trace_steps": 3,
+      "latency_ms": 0.0109
+    },
+    {
+      "goal": "air_or_fuel_delivery_issue",
+      "goal_label": "Is there an idle or air-fuel delivery issue?",
+      "proven_without_answers": false,
+      "questions_generated": 2,
+      "chain_rules_count": 0,
+      "trace_steps": 3,
+      "latency_ms": 0.0158
+    }
+  ]
+}
