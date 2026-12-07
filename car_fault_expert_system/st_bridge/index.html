@@ -3,82 +3,114 @@
 <head>
 <meta charset="UTF-8" />
 <style>
-  html, body, iframe {
+  html, body {
     margin: 0;
     padding: 0;
     width: 100%;
-    height: 1200px;
-    border: 0;
+    min-height: 1200px;
     background: #06080f;
   }
 </style>
-</head>
-<body>
-<iframe id="appFrame" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
 <script>
-const Streamlit = {
-  setComponentValue(val) {
-    window.parent.postMessage({
+(function() {
+  const pending = new Map();
+  let seq = 1;
+  let lastRenderedRespId = null;
+
+  function postToHost(type, payload) {
+    window.parent.postMessage(Object.assign({
       isStreamlitMessage: true,
-      type: "streamlit:setComponentValue",
-      value: val
-    }, "*");
-  },
-  setFrameHeight(h) {
-    window.parent.postMessage({
-      isStreamlitMessage: true,
-      type: "streamlit:setFrameHeight",
-      height: h
-    }, "*");
-  },
-  setComponentReady() {
-    window.parent.postMessage({
-      isStreamlitMessage: true,
-      type: "streamlit:componentReady",
-      apiVersion: 1
-    }, "*");
+      type: type
+    }, payload), "*");
   }
-};
 
-const deliveredReqIds = new Set();
-let htmlInitialized = false;
-
-window.addEventListener("message", (event) => {
-  const data = event.data;
-  if (data && data.type === "streamlit:render" && data.args) {
-    const args = data.args;
-    const frame = document.getElementById("appFrame");
-    if (args.html && !htmlInitialized) {
-      htmlInitialized = true;
-      frame.srcdoc = args.html;
-    }
-    const resp = args.apiResponse;
-    if (resp && resp.reqId && !deliveredReqIds.has(resp.reqId)) {
-      deliveredReqIds.add(resp.reqId);
-      if (frame && frame.contentWindow) {
-        frame.contentWindow.postMessage({
-          carBridgeResult: true,
-          reqId: resp.reqId,
-          data: resp.data
-        }, "*");
+  window.addEventListener("message", function(event) {
+    const msg = event.data;
+    if (!msg || typeof msg !== "object") return;
+    if (msg.type === "streamlit:render" && msg.args) {
+      const resp = msg.args.apiResponse;
+      if (resp && resp.reqId && resp.reqId !== lastRenderedRespId && pending.has(resp.reqId)) {
+        lastRenderedRespId = resp.reqId;
+        const resolve = pending.get(resp.reqId);
+        pending.delete(resp.reqId);
+        resolve(resp.data);
       }
     }
-  }
-});
+  });
 
-window.addEventListener("message", (event) => {
-  const d = event.data;
-  if (d && d.carBridgeApi) {
-    Streamlit.setComponentValue({
-      reqId: d.reqId,
-      path: d.path,
-      payload: d.payload || {}
+  window.fetch = async function(url, opts) {
+    opts = opts || {};
+    const path = String(url || "");
+    if (!path.startsWith("/api/")) {
+      return new Response(JSON.stringify({ ok: false, error: "Not Found" }), {
+        status: 404,
+        headers: { "Content-Type": "application/json" }
+      });
+    }
+    let bodyObj = {};
+    if (opts.body) {
+      try { bodyObj = JSON.parse(opts.body); } catch (e) { bodyObj = {}; }
+    }
+    const reqId = Date.now() + "_" + (seq++);
+    const promise = new Promise(function(resolve) {
+      pending.set(reqId, resolve);
     });
-  }
-});
+    postToHost("streamlit:setComponentValue", {
+      value: { reqId: reqId, path: path, payload: bodyObj }
+    });
+    const data = await promise;
+    return new Response(JSON.stringify(data || {}), {
+      status: 200,
+      headers: { "Content-Type": "application/json" }
+    });
+  };
 
-Streamlit.setComponentReady();
-Streamlit.setFrameHeight(1200);
+  window.addEventListener("DOMContentLoaded", function() {
+    postToHost("streamlit:componentReady", { apiVersion: 1 });
+    postToHost("streamlit:setFrameHeight", { height: 1250 });
+  });
+})();
 </script>
+</head>
+<body>
+  <div id="cm-root">Loading CAR MECHANICS...</div>
+  <script>
+    (function() {
+      let mounted = false;
+      window.addEventListener("message", function(event) {
+        const msg = event.data;
+        if (!msg || msg.type !== "streamlit:render" || !msg.args || mounted) return;
+        if (!msg.args.html) return;
+        mounted = true;
+
+        const doc = new DOMParser().parseFromString(msg.args.html, "text/html");
+        document.head.querySelectorAll("style, link").forEach(n => n.remove());
+        doc.head.querySelectorAll("style, link").forEach(n => {
+          document.head.appendChild(document.importNode(n, true));
+        });
+
+        const root = document.getElementById("cm-root");
+        root.innerHTML = doc.body.innerHTML;
+
+        const scripts = Array.from(doc.querySelectorAll("script"));
+        scripts.forEach(oldScript => {
+          const s = document.createElement("script");
+          if (oldScript.src) {
+            s.src = oldScript.src;
+            s.async = false;
+          } else {
+            s.textContent = oldScript.textContent;
+          }
+          document.body.appendChild(s);
+        });
+
+        window.parent.postMessage({
+          isStreamlitMessage: true,
+          type: "streamlit:setFrameHeight",
+          height: Math.max(1250, document.body.scrollHeight + 40)
+        }, "*");
+      });
+    })();
+  </script>
 </body>
 </html>

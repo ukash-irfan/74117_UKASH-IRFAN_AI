@@ -231,36 +231,6 @@ boot_script = f"""
     scenarios: {json.dumps(SAMPLE_SCENARIOS)},
     rules: {json.dumps(st.session_state.rules)}
   }};
-  (function() {{
-    const pending = new Map();
-    let seq = 1;
-    window.addEventListener("message", (ev) => {{
-      const d = ev.data;
-      if (d && d.carBridgeResult && pending.has(d.reqId)) {{
-        const resolver = pending.get(d.reqId);
-        pending.delete(d.reqId);
-        resolver(d.data);
-      }}
-    }});
-    window.fetch = async function(url, opts = {{}}) {{
-      const path = String(url || "");
-      if (!path.startsWith("/api/")) {{
-        return new Response("Not Found", {{ status: 404 }});
-      }}
-      let payload = {{}};
-      if (opts.body) {{
-        try {{ payload = JSON.parse(opts.body); }} catch (_) {{}}
-      }}
-      const reqId = seq++;
-      const promise = new Promise((resolve) => pending.set(reqId, resolve));
-      window.parent.postMessage({{ carBridgeApi: true, reqId, path, payload }}, "*");
-      const result = await promise;
-      return new Response(JSON.stringify(result), {{
-        status: 200,
-        headers: {{ "Content-Type": "application/json" }}
-      }});
-    }};
-  }})();
 </script>
 """
 
