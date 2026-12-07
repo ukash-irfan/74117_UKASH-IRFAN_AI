@@ -1,189 +1,161 @@
 ﻿import json
+import os
 import streamlit as st
-from evaluate_system import build_evaluation_cases, evaluate_backward_chaining, evaluate_forward_chaining, preprocess_rules
+import streamlit.components.v1 as components
+
+from evaluate_system import (
+    build_evaluation_cases,
+    evaluate_backward_chaining,
+    evaluate_forward_chaining,
+    preprocess_rules,
+)
 from inference_engine import backward_chaining, forward_chaining
 from knowledge_base import GOAL_OPTIONS, INITIAL_RULES, SAMPLE_SCENARIOS, SYMPTOM_LABELS
 from server import build_ukash_ai_reply, find_partial_matches
 
-st.set_page_config(page_title="CAR MECHANICS — Expert System", layout="wide")
+st.set_page_config(page_title="CAR MECHANICS", layout="wide")
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+HTML_PATH = os.path.join(BASE_DIR, "templates", "index.html")
+BRIDGE_DIR = os.path.join(BASE_DIR, "st_bridge")
 
 if "rules" not in st.session_state:
     st.session_state.rules = [dict(r, **{"if": list(r["if"])}) for r in INITIAL_RULES]
-if "selected_syms" not in st.session_state:
-    st.session_state.selected_syms = []
-if "bc_answers" not in st.session_state:
-    st.session_state.bc_answers = {}
-if "chat_history" not in st.session_state:
-    st.session_state.chat_history = [
-        ("bot", "HI!\nI Am UKASH AI. How Can I Help You?")
-    ]
+if "last_req_id" not in st.session_state:
+    st.session_state.last_req_id = None
+if "last_api_resp" not in st.session_state:
+    st.session_state.last_api_resp = None
 
-st.title("CAR MECHANICS — Automotive Fault Diagnosis Expert System")
-st.caption("Forward & Backward Chaining Inference • UKASH AI Senior Advisor")
 
-with st.sidebar:
-    st.subheader("Quick Fault Scenarios")
-    for sc_name, sc_syms in SAMPLE_SCENARIOS.items():
-        if st.button(sc_name, use_container_width=True):
-            st.session_state.selected_syms = list(sc_syms)
-            st.session_state.bc_answers = {}
+def handle_api(path, data):
+    rules_snapshot = [dict(r, **{"if": list(r["if"])}) for r in st.session_state.rules]
 
-    if st.button("Clear All Symptoms", use_container_width=True):
-        st.session_state.selected_syms = []
-        st.session_state.bc_answers = {}
+    if path == "/api/forward":
+        symptoms = data.get("symptoms", [])
+        final_facts, fired_items, diagnoses = forward_chaining(rules_snapshot, symptoms)
+        fired_formatted = [
+            {
+                "id": item["rule"]["id"],
+                "if": item["rule"]["if"],
+                "then_fact": item["rule"]["then_fact"],
+                "newly_derived": item["newly_derived"],
+                "fault": item["rule"].get("fault"),
+                "solution": item["rule"].get("solution"),
+            }
+            for item in fired_items
+        ]
+        fired_ids = {item["rule"]["id"] for item in fired_items}
+        partial_matches = find_partial_matches(rules_snapshot, set(final_facts), fired_ids)
+        return {
+            "diagnoses": diagnoses,
+            "partial_matches": partial_matches,
+            "fired_rules": fired_formatted,
+            "final_facts": sorted(final_facts),
+        }
 
-    st.subheader("Vehicle Symptoms")
-    selected = st.multiselect(
-        "Select observed symptoms:",
-        options=list(SYMPTOM_LABELS.keys()),
-        default=[s for s in st.session_state.selected_syms if s in SYMPTOM_LABELS],
-        format_func=lambda k: SYMPTOM_LABELS.get(k, k),
-    )
-    if selected != st.session_state.selected_syms:
-        st.session_state.selected_syms = selected
-        st.session_state.bc_answers = {}
-
-tab_diag, tab_kb, tab_eval, tab_ai = st.tabs([
-    "Diagnostic Console",
-    f"Knowledge Base ({len(st.session_state.rules)})",
-    "Evaluation",
-    "UKASH AI Advisor",
-])
-
-with tab_diag:
-    mode = st.radio(
-        "Inference Mode",
-        ["Forward Chaining (Symptoms → Fault & Fix)", "Backward Chaining (Goal Verification)"],
-        horizontal=True,
-    )
-
-    if mode.startswith("Forward"):
-        if not st.session_state.selected_syms:
-            st.info("Select at least one symptom or preset scenario from the left sidebar.")
-        else:
-            final_facts, fired_items, diagnoses = forward_chaining(
-                st.session_state.rules, st.session_state.selected_syms
-            )
-            fired_ids = {item["rule"]["id"] for item in fired_items}
-            partials = find_partial_matches(st.session_state.rules, set(final_facts), fired_ids)
-
-            st.subheader("Diagnosed Faults & Repair Solutions")
-            if diagnoses:
-                for d in diagnoses:
-                    st.success(f"**[{d['id']}] {d['fault']}**\n\n**Recommended Fix:** {d.get('solution', '')}")
-            else:
-                st.warning("No complete fault rule matched yet. Check partial matches below.")
-
-            if partials:
-                st.subheader("Partial Matches (Additional Checks)")
-                for p in partials:
-                    missing_txt = ", ".join(SYMPTOM_LABELS.get(m, m) for m in p["missing"])
-                    st.write(f"- **{p['fault']}** ({p['score']}% match) — Also verify: {missing_txt}")
-
-            st.subheader(f"Fired Rules ({len(fired_items)})")
-            for idx, item in enumerate(fired_items, 1):
-                r = item["rule"]
-                st.code(f"{idx}. [{r['id']}] IF ({' AND '.join(r['if'])}) THEN {r['then_fact']}")
-    else:
-        goal = st.selectbox(
-            "Select target fault goal:",
-            options=list(GOAL_OPTIONS.keys()),
-            format_func=lambda k: GOAL_OPTIONS.get(k, k),
-        )
-        if st.button("Reset Answers"):
-            st.session_state.bc_answers = {}
-
+    if path == "/api/backward":
+        goal = data.get("goal")
+        symptoms = data.get("symptoms", [])
+        answers = data.get("answers", {})
         proven, trace, chain_rules, questions = backward_chaining(
-            st.session_state.rules, goal, st.session_state.selected_syms, st.session_state.bc_answers
+            rules_snapshot, goal, symptoms, answers
         )
-
-        if not proven and questions:
-            st.subheader("Follow-Up Inspection Checks")
-            for q in questions:
-                col1, col2, col3 = st.columns([4, 1, 1])
-                col1.write(SYMPTOM_LABELS.get(q, q))
-                if col2.button("Yes", key=f"yes_{goal}_{q}"):
-                    st.session_state.bc_answers[q] = "yes"
-                    st.rerun()
-                if col3.button("No", key=f"no_{goal}_{q}"):
-                    st.session_state.bc_answers[q] = "no"
-                    st.rerun()
-
-        if proven:
-            st.success(f"**PROVEN:** {GOAL_OPTIONS.get(goal, goal)}")
-        else:
-            st.warning(f"**NOT PROVEN YET:** {GOAL_OPTIONS.get(goal, goal)}")
-
-        for r in chain_rules:
-            if r.get("fault") and r.get("solution"):
-                st.info(f"**[{r['id']}] {r['fault']}** — {r['solution']}")
-
-        st.subheader("Inference Trace")
-        st.code("\n".join(trace))
-
-with tab_kb:
-    st.subheader("Add New Production Rule")
-    with st.form("add_rule_form"):
-        c1, c2, c3 = st.columns(3)
-        rid = c1.text_input("Rule ID (e.g. R27)")
-        rif = c2.text_input("IF Conditions (comma-separated)")
-        rthen = c3.text_input("THEN Fact")
-        rfault = st.text_input("Fault Title (optional)")
-        rsol = st.text_input("Repair Solution (optional)")
-        if st.form_submit_button("Add Rule"):
-            conds = [x.strip() for x in rif.split(",") if x.strip()]
-            if not rid.strip() or not conds or not rthen.strip():
-                st.error("Rule ID, IF conditions, and THEN fact are required.")
-            elif any(r["id"].lower() == rid.strip().lower() for r in st.session_state.rules):
-                st.error(f"Rule ID '{rid.strip()}' already exists.")
-            else:
-                new_r = {"id": rid.strip(), "if": conds, "then_fact": rthen.strip()}
-                if rfault.strip():
-                    new_r["fault"] = rfault.strip()
-                if rsol.strip():
-                    new_r["solution"] = rsol.strip()
-                st.session_state.rules.append(new_r)
-                st.success(f"Added {new_r['id']} to Knowledge Base.")
-                st.rerun()
-
-    st.table([
-        {
-            "ID": r["id"],
-            "IF Conditions": " AND ".join(r["if"]),
-            "THEN Fact": r["then_fact"],
-            "Fault / Role": r.get("fault", "Intermediate Fact"),
+        question_items = [{"key": q, "label": SYMPTOM_LABELS.get(q, q)} for q in questions]
+        return {
+            "proven": proven,
+            "goal_label": GOAL_OPTIONS.get(goal, goal),
+            "chain_rules": chain_rules,
+            "trace": trace,
+            "questions": question_items,
         }
-        for r in st.session_state.rules
-    ])
 
-with tab_eval:
-    clean_rules, prep = preprocess_rules(st.session_state.rules)
-    fc = evaluate_forward_chaining(clean_rules, build_evaluation_cases())
-    m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Clean Rules", prep["final_count"])
-    m2.metric("Accuracy", f"{fc['exact_match_accuracy'] * 100:.1f}%")
-    m3.metric("F1 Score", fc["f1_score"])
-    m4.metric("Avg Latency (ms)", fc["avg_latency_ms"])
-    st.table([
-        {
-            "Test Case": c["case"],
-            "Expected": ", ".join(c["expected"]) or "None",
-            "Predicted": ", ".join(c["predicted"]) or "None",
-            "Fired": c["fired_count"],
-            "Status": "PASS" if c["exact_match"] else "CHECK",
+    if path == "/api/rules":
+        rule_id = (data.get("id") or "").strip()
+        conditions = data.get("if") or []
+        then_fact = (data.get("then_fact") or "").strip()
+        fault = (data.get("fault") or "").strip()
+        solution = (data.get("solution") or "").strip()
+        if not rule_id or not conditions or not then_fact:
+            return {"ok": False, "error": "Rule ID, IF conditions, and THEN fact are required."}
+        if any(r["id"].lower() == rule_id.lower() for r in st.session_state.rules):
+            return {"ok": False, "error": f"Rule ID '{rule_id}' already exists."}
+        new_rule = {"id": rule_id, "if": conditions, "then_fact": then_fact}
+        if fault:
+            new_rule["fault"] = fault
+        if solution:
+            new_rule["solution"] = solution
+        st.session_state.rules.append(new_rule)
+        return {"ok": True, "rule": new_rule, "total_rules": len(st.session_state.rules)}
+
+    if path == "/api/assistant":
+        message = (data.get("message") or "").strip()
+        symptoms = data.get("symptoms", [])
+        if not message:
+            return {"ok": False, "error": "Please enter a question."}
+        return {"ok": True, "reply": build_ukash_ai_reply(message, symptoms, rules_snapshot)}
+
+    if path == "/api/evaluation":
+        clean_rules, prep_stats = preprocess_rules(rules_snapshot)
+        fc_metrics = evaluate_forward_chaining(clean_rules, build_evaluation_cases())
+        bc_metrics = evaluate_backward_chaining(clean_rules)
+        return {
+            "preprocessing": prep_stats,
+            "forward_chaining": fc_metrics,
+            "backward_chaining": bc_metrics,
         }
-        for c in fc["cases"]
-    ])
 
-with tab_ai:
-    st.subheader("UKASH AI • VIP Automotive Advisor")
-    for role, text in st.session_state.chat_history:
-        with st.chat_message("assistant" if role == "bot" else "user"):
-            st.text(text)
+    return {"ok": False, "error": "Endpoint Not Found"}
 
-    user_msg = st.chat_input("Describe your car problem (e.g. my car engine was not starting)...")
-    if user_msg:
-        st.session_state.chat_history.append(("user", user_msg))
-        reply = build_ukash_ai_reply(user_msg, st.session_state.selected_syms, st.session_state.rules)
-        st.session_state.chat_history.append(("bot", reply))
-        st.rerun()
+
+with open(HTML_PATH, "r", encoding="utf-8") as f:
+    raw_html = f.read()
+
+boot_script = f"""
+<script>
+  window.PY_BOOT = {{
+    symptoms: {json.dumps(SYMPTOM_LABELS)},
+    goals: {json.dumps(GOAL_OPTIONS)},
+    scenarios: {json.dumps(SAMPLE_SCENARIOS)},
+    rules: {json.dumps(st.session_state.rules)}
+  }};
+  (function() {{
+    const pending = new Map();
+    let seq = 1;
+    window.addEventListener("message", (ev) => {{
+      const d = ev.data;
+      if (d && d.carBridgeResult && pending.has(d.reqId)) {{
+        const resolver = pending.get(d.reqId);
+        pending.delete(d.reqId);
+        resolver(d.data);
+      }}
+    }});
+    window.fetch = async function(url, opts = {{}}) {{
+      const path = String(url || "");
+      if (!path.startsWith("/api/")) {{
+        return new Response("Not Found", {{ status: 404 }});
+      }}
+      let payload = {{}};
+      if (opts.body) {{
+        try {{ payload = JSON.parse(opts.body); }} catch (_) {{}}
+      }}
+      const reqId = seq++;
+      const promise = new Promise((resolve) => pending.set(reqId, resolve));
+      window.parent.postMessage({{ carBridgeApi: true, reqId, path, payload }}, "*");
+      const result = await promise;
+      return new Response(JSON.stringify(result), {{
+        status: 200,
+        headers: {{ "Content-Type": "application/json" }}
+      }});
+    }};
+  }})();
+</script>
+"""
+
+rendered_html = raw_html.replace("</head>", boot_script + "\n</head>")
+car_component = components.declare_component("car_mechanics_ui", path=BRIDGE_DIR)
+
+incoming = car_component(html=rendered_html, apiResponse=st.session_state.last_api_resp)
+if isinstance(incoming, dict) and incoming.get("reqId") and incoming.get("reqId") != st.session_state.last_req_id:
+    st.session_state.last_req_id = incoming["reqId"]
+    st.session_state.last_api_resp = handle_api(incoming.get("path", ""), incoming.get("payload") or {})
+    st.rerun()

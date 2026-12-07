@@ -1,0 +1,88 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8" />
+<style>
+  html, body, iframe {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 1150px;
+    border: 0;
+    background: #06080f;
+  }
+</style>
+</head>
+<body>
+<iframe id="appFrame" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+<script>
+const Streamlit = {
+  setComponentValue(val) {
+    window.parent.postMessage({
+      isStreamlitMessage: true,
+      type: "streamlit:setComponentValue",
+      value: val
+    }, "*");
+  },
+  setFrameHeight(h) {
+    window.parent.postMessage({
+      isStreamlitMessage: true,
+      type: "streamlit:setFrameHeight",
+      height: h
+    }, "*");
+  },
+  setComponentReady() {
+    window.parent.postMessage({
+      isStreamlitMessage: true,
+      type: "streamlit:componentReady",
+      apiVersion: 1
+    }, "*");
+  }
+};
+
+let pendingReq = null;
+
+window.addEventListener("message", (event) => {
+  const data = event.data;
+  if (data && data.type === "streamlit:render" && data.args) {
+    const args = data.args;
+    const frame = document.getElementById("appFrame");
+    if (args.html && frame.getAttribute("data-loaded") !== "1") {
+      frame.setAttribute("data-loaded", "1");
+      frame.srcdoc = args.html;
+    }
+    if (args.apiResponse && pendingReq) {
+      const { resolve } = pendingReq;
+      pendingReq = null;
+      resolve(args.apiResponse);
+    }
+  }
+});
+
+window.addEventListener("message", (event) => {
+  const d = event.data;
+  if (d && d.carBridgeApi) {
+    pendingReq = new Promise((resolve) => {
+      window.__lastResolve = resolve;
+    });
+    Streamlit.setComponentValue({
+      reqId: d.reqId,
+      path: d.path,
+      payload: d.payload || {}
+    });
+    pendingReq.then((resp) => {
+      const frame = document.getElementById("appFrame");
+      frame.contentWindow.postMessage({
+        carBridgeResult: true,
+        reqId: d.reqId,
+        data: resp
+      }, "*");
+    });
+  }
+});
+
+Streamlit.setComponentReady();
+Streamlit.setFrameHeight(1150);
+</script>
+</body>
+</html>
